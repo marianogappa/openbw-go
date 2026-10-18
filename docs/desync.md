@@ -318,6 +318,43 @@ All 37 replays of the sample that fail to load fail on OpenBW features that are 
 
 The 16 1v1 load failures are all games against a computer or UMS micro maps.
 
+## Attitude SE 2.1 and Terran (2026-10-18)
+
+After root causes 3-5, the 1v1 ladder replays that still desync are almost all Terran games on one map. Random 60-game samples from 25,711 ladder replays (August 2026, all `GCFG` build 13515), tag test with SC:R rules:
+
+| Sample | Desynced |
+|---|---|
+| Attitude SE 2.1, a Terran in the game | **24/60** |
+| Attitude SE 2.1, no Terran | 1/60 |
+| Octagon SE 2.0, Radeon 1.2, KnockOut 1.4, Backrooms 1.1, Fighting Spirit 1.4, a Terran in the game | 1, 3, 0, 1, 1 of 60 |
+
+It is the same cluster as "Remaining desyncs" (Attitude 1.0). **Root cause not found.** What is known:
+
+- **It depends on where the Terran starts.** Attitude games with a Terran in a right-hand main (x = 3808) desync in 19 of 37 games. Games with Terrans only in the left-hand mains desync in 5 of 23. The two right-hand geysers have a 16×16 px unwalkable speck of terrain under the geyser (tile group 1527, at x 3784-3799, y 64-79 and 3648-3663). The left-hand geysers have none. A Terran builder is the only unit that can stand on it: it moves over the refinery while it builds and finishes inside its footprint.
+- **The first divergence is around the refinery.** The tag test sees the desync minutes late. Two more sensitive checks find it earlier. (1) A box selection that contains a unit the engine has hidden inside a refinery. (2) The click position of a right-click on a unit, compared with where the engine has that unit (`posprobe`). In MM-41C74974 every selection fits if SC:R's first gas order is 1559 → 1541 (the refinery's builder) → 1557, while the engine has 1559 → 1557 → 1541. Forcing that order moves the first tag miss from frame 3518 to 4305. In MM-669AA026 the player right-clicks the refinery centre at frames 2945-2952, as the refinery finishes, and the click lands on the builder. So SC:R has the builder at the centre then. The engine has it 120 px away at its last construction spot. In MM-E7A4E1DA the builder reaches the gas later than SC:R allows by about 18 frames.
+- **No single RNG difference explains it.** In MM-41C74974, ±1 `lcg_rand` shifts before frame ~1800 cause tag misses by frame 2104, so the RNG matches SC:R until then. No ±1 shift and no single flipped construction-spot retry before frame 2900 makes the game consistent. Shifts of -10..10 at any frame between 1900 and 2980 do not reproduce the builder's SC:R positions in MM-EC872A44 (best: 3 of 17 clicks still miss).
+
+Ruled out (each changes the 60-game samples for the worse, or changes nothing):
+
+| Change | Attitude, Terran | Other |
+|---|---|---|
+| None (baseline) | 24/60 | Attitude without Terran 1/60, Octagon Terran 1/60 |
+| Critters frozen (no order, no RNG) | 54/60 | Attitude without Terran 54/60 |
+| Critters moved to the front of `visible_units` | 58/60 | Attitude without Terran 57/60 |
+| `unit_pos_is_bordering_target` with the original bug fixed | 56/60 | Octagon 45/60 |
+| No RNG for `playsndbtwn` | 53/60 | Octagon 44/60 |
+| Builder goes straight to `WaitForGas` when the refinery finishes | 46/60 | Octagon 41/60 |
+| Builder runs `Harvest1` before `ResetCollision` | 48/60 | Octagon 42/60 |
+| Gas queue LIFO instead of FIFO | 43/60 | Octagon 32/60 |
+| Small unwalkable islands (≤ 4 minitiles) removed from the contours | 42/60 | Octagon 32/60 |
+| Only the geyser specks removed from the contours | 36/60 | Attitude without Terran 6/60 |
+| Construction-spot terrain retry forced on or off near the map edge | 51/60 or 36/60 | |
+| `TerrainNoCollisionBounds` cache skipped in the terrain check | no change in MM-669AA026 | |
+
+Also checked and equal in both games: the 1.16 `units.dat`, `flingy.dat`, `orders.dat`, `weapons.dat`, `sprites.dat`, `images.dat`, `upgrades.dat`, `techdata.dat` and `iscript.bin` are byte-identical to the SC:R files in `bwdata`. The 1.16 GRP sizes of the Terran buildings are the same as SC:R's. SC:R's jungle tileset extends 1.16's without changing the first 5,046 megatiles. Attitude's `UNIx`, `UPGx` and `TECx` use the defaults. Critters never come within 40 px of a player's unit before frame 6,000. Terran buildings at the map centre do not correlate with desyncs.
+
+Best next step: find what SC:R does when a refinery finishes while its builder stands on unwalkable terrain under the geyser (right-hand mains of Attitude). Start with MM-669AA026 at frames 2,880-2,960 and MM-41C74974 at 2,940-2,990. The builder's construction-spot moves (`constructingBuildingPickSpot`), its escape from the footprint after `ResetCollision`, and its path to the gas are the candidates.
+
 ## Tools (`tools/desync/`)
 
 - `tracer.cpp`, `Makefile` (`make OPENBW=<copy> OUT=<binary>`): plays a downgraded replay on an OpenBW copy. Flags:
@@ -334,5 +371,12 @@ The 16 1v1 load failures are all games against a computer or UMS micro maps.
 - `onset <replays...>` runs the tag test with SC:R rules on Melee and Top vs Bottom replays, in parallel, and prints one line per replay as it finishes: game type, occupied player slots, end frame, inconsistent commands, the sustained onset (6 inconsistent commands within 3,000 frames) and every victory-state change (`frame:player:state`).
 - `watch -idx <index> [-every n] [-x x -y y -r half-size] -from f -to f <replay>` prints the damage and death of one unit (and of every unit in a square), and every n frames its order, position and tile flags, and the receding-creep pool.
 - `mapinfo <legacy.rep>` lists CHK chunks, `UNIT` entries (type, owner, position, resources, property and flag masks, HP%), `THG2` entries with the disabled flag, the tileset, and the number of MTXM/TILE differences.
+- `posprobe [-slack px] [-all] [-to f] <replays...>` compares the click position of every right-click or targeted order on a unit with that unit's position in the engine, and prints the clicks that miss its box by more than `-slack`. A miss shows where SC:R had the unit. Mineral fields miss by about 14 px vertically because their selection box is higher than their collision box.
+- `unitlog [-idx a,b] [-owner p [-type t]] [-v] [-res n] -from f -to f <replay>` prints the commands (selections show each unit's order, whether it is hidden, and its position), unit creation and removal, each change of a watched unit's order, state or target, every frame with `-v`, and minerals, gas and `lcg_rand` calls per source every n frames with `-res`.
+- `critters [-r px] <replays...>` prints the first time each player unit comes near a critter.
+- `tbuild <replays...>` prints every Terran building placed, with its placement box.
+- `settings <replays...>` prints each SC:R replay's `LMTS`, `BFIX` and `GCFG`. `chksettings <replay>` prints the map's non-default `UNIx`/`UNIS`, `UPGx` and `TECx` entries.
+- `mtxm <replay> x0 y0 x1 y1` prints the map's MTXM tile group and index for a tile rectangle.
+- `mpqgrp <archive.mpq> <names...>` extracts files from a 1.16 MPQ (encrypted, PKWARE-compressed) into `$MPQ_OUT`, for comparing 1.16 data with SC:R's.
 
 To reproduce the numbers: copy `ref/openbw` to `$TMPDIR`, apply the diff, then run `check.sh` and `variant.sh` with the same integration flags as the samples above.
