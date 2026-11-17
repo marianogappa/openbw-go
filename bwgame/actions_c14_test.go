@@ -168,3 +168,36 @@ func TestReadActionUnknownIDPanics_c14(t *testing.T) {
 	assertPanicsWithException(t, func() { f.readActionOwnerBytes(0, []byte{200}) })
 	assertPanicsWithException(t, func() { f.readActionBytes([]byte{3, 92}) })
 }
+
+func TestHiddenControlGroupKeepsFirstMultiSelection_c14(t *testing.T) {
+	f, st, actionSt := newTestActionFunctions()
+	st.Game.Rules.HiddenControlGroups = true
+	guard := &OrderTypeT{ID: OrdersGuard}
+	units := []*Unit{{Index: 1}, {Index: 2}, {Index: 3}}
+	for _, u := range units {
+		u.OrderType = guard
+	}
+	selectUnits := func(us ...*Unit) {
+		actionSt.Selection[0].Clear()
+		for _, u := range us {
+			actionSt.Selection[0].PushBack(u)
+		}
+		f.keepFirstMultiSelection(0)
+	}
+
+	selectUnits(units[0])
+	if !actionSt.ControlGroups[0][firstMultiSelectionGroup].Empty() {
+		t.Fatal("a single unit was kept")
+	}
+	selectUnits(units[0], units[1])
+	selectUnits(units[1], units[2])
+	group := actionSt.ControlGroups[0][firstMultiSelectionGroup]
+	if group.Size() != 2 || group.At(0) != f.getUnitID(units[0]) || group.At(1) != f.getUnitID(units[1]) {
+		t.Fatalf("group 17 holds %v, want the first multi-selection", group.Values())
+	}
+
+	st.Game.Rules.HiddenControlGroups = false
+	if f.actionControlGroup(0, firstMultiSelectionGroup, 1) {
+		t.Fatal("group 17 recalled without SC:R rules")
+	}
+}

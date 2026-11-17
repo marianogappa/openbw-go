@@ -31,6 +31,9 @@ type Rules struct {
 	// move to it crosses any unwalkable terrain, including a small island that BW's movement check skips.
 	// SC:R does this: on Attitude SE 2.1 the speck under the right-hand geysers makes it pick the second spot.
 	StrictConstructionSpotTerrainCheck bool
+	// HiddenControlGroups accepts control groups 10-17, which SC:R replays recall (Hotkey Select). Group 17
+	// holds the player's first selection of 2 or more units until all of them are gone; 10-16 stay empty.
+	HiddenControlGroups bool
 }
 
 func DefaultRules() Rules {

@@ -88,7 +88,7 @@ type ActionState struct {
 	NextActionFrame     int32
 
 	Selection     [8]StaticVector[*Unit, [12]*Unit]
-	ControlGroups [8][10]StaticVector[UnitID, [12]UnitID]
+	ControlGroups [8][controlGroupSlots]StaticVector[UnitID, [12]UnitID]
 }
 
 type GroupMove struct {

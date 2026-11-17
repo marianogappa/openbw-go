@@ -764,8 +764,21 @@ func (f *ActionFunctions) actionCancelBuildQueue(owner int32, slot uint) bool {
 	return true
 }
 
+const (
+	controlGroupCount        = 10
+	controlGroupSlots        = 18
+	firstMultiSelectionGroup = 17
+)
+
+func (f *ActionFunctions) controlGroupLimit() uint {
+	if f.gameSt.Rules.HiddenControlGroups {
+		return controlGroupSlots
+	}
+	return controlGroupCount
+}
+
 func (f *ActionFunctions) actionControlGroup(owner int32, groupN uint, subaction int32) bool {
-	if groupN >= 10 {
+	if groupN >= f.controlGroupLimit() {
 		return false
 	}
 	switch subaction {
@@ -821,6 +834,15 @@ func (f *ActionFunctions) createControlGroup(owner int32, groupN uint) bool {
 		retval = true
 	}
 	return retval
+}
+
+func (f *ActionFunctions) keepFirstMultiSelection(owner int32) {
+	if !f.gameSt.Rules.HiddenControlGroups || f.actionSt.Selection[owner].Size() < 2 {
+		return
+	}
+	if f.actionSt.ControlGroups[owner][firstMultiSelectionGroup].Empty() {
+		f.createControlGroup(owner, firstMultiSelectionGroup)
+	}
 }
 
 func controlGroupContains(group *StaticVector[UnitID, [12]UnitID], uid UnitID) bool {
@@ -1477,15 +1499,21 @@ func (f *ActionFunctions) readSelectionUnits(r *DataReader, errorFormat string) 
 }
 
 func (f *ActionFunctions) readActionSelect(owner int32, r *DataReader) bool {
-	return f.actionSelect(owner, f.readSelectionUnits(r, "invalid selection of %d units"))
+	retval := f.actionSelect(owner, f.readSelectionUnits(r, "invalid selection of %d units"))
+	f.keepFirstMultiSelection(owner)
+	return retval
 }
 
 func (f *ActionFunctions) readActionShiftSelect(owner int32, r *DataReader) bool {
-	return f.actionShiftSelect(owner, f.readSelectionUnits(r, "invalid selection of %d units"))
+	retval := f.actionShiftSelect(owner, f.readSelectionUnits(r, "invalid selection of %d units"))
+	f.keepFirstMultiSelection(owner)
+	return retval
 }
 
 func (f *ActionFunctions) readActionDeselect(owner int32, r *DataReader) bool {
-	return f.actionDeselect(owner, f.readSelectionUnits(r, "invalid deselection of %d units"))
+	retval := f.actionDeselect(owner, f.readSelectionUnits(r, "invalid deselection of %d units"))
+	f.keepFirstMultiSelection(owner)
+	return retval
 }
 
 func readQueueFlag(r *DataReader) bool {
@@ -1561,9 +1589,6 @@ func (f *ActionFunctions) readActionCancelBuildQueue(owner int32, r *DataReader)
 func (f *ActionFunctions) readActionControlGroup(owner int32, r *DataReader) bool {
 	subaction := int32(r.GetU8())
 	groupN := uint(r.GetU8())
-	if groupN > 10 {
-		return false
-	}
 	return f.actionControlGroup(owner, groupN, subaction)
 }
 

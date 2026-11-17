@@ -22,5 +22,6 @@ func FromSettings(settings downgrade.SCRSettings) bwgame.Rules {
 		FlyingSCVFix:                       settings.FlyingSCVFix(),
 		TopVsBottomAlliances:               true,
 		StrictConstructionSpotTerrainCheck: true,
+		HiddenControlGroups:                true,
 	}
 }
