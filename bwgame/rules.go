@@ -38,6 +38,10 @@ type Rules struct {
 	// missile's iscript signals at once, but OpenBW checks the signal only at the next order step, up to 8
 	// frames later, so the missile and its explosion stay that much longer.
 	NukeDetonatesOnArrival bool
+	// NewUnitHitNearTargetIndex starts a new unit's Halo Rockets at the first of the 14 spots around the
+	// target. OpenBW keeps the count of the unit that had the slot before, so a Valkyrie built in a dead
+	// Valkyrie's slot aims its rockets at other spots than in SC:R.
+	NewUnitHitNearTargetIndex bool
 }
 
 func DefaultRules() Rules {
