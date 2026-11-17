@@ -78,6 +78,12 @@ Examples: 184431-(8)Big Game Hunters (758 misses, first 5,270, onset 10,895); 16
 
 Hypothesis: the same mechanism as A at a lower rate (fewer players, shorter games), as desync.md found before root cause 5. Start with 184431.
 
+**Result (2026-11-17): 6 of the 9 are not desynced, and the other 3 are shared with bwsim.**
+
+- **Command latency, not desync.** In 6 games (172751, 3v3 bgh no e podes matar, 232829, 192523, 212221, 164313) every inconsistent tag is a unit that died 0-12 frames before the command: the player selected it while it was alive, and the command ran after the latency. Not one tag in these games, over 29,000-56,000 frames, points to a reused slot (another generation or another player), which a real divergence produces within seconds. These custom games use a higher latency than ladder: in the 204 Top vs Bottom games without such a tag, the gap is 0-12 frames (mostly 0-8); in the 500 ladder games it is 0-7 (mostly 0-1). `gotags -grace 12` does not count these tags (see "Tool"). On all 1,044 loadable games of the sample it changes: own Top vs Bottom 9 → 3 desynced, own Melee lobby/FFA 36 → 30 (192432, 194346, 204753, 210252, 195905, 221640), ladder 2 → 2, ShieldBattery 7 → 7. No game goes from clean to desynced.
+- **Shared with bwsim.** bwsim, with the Top vs Bottom alliance and vision commands injected at frame 0 (local experiment), has exactly our state, hit points included, every 4 frames: 184431 to frame 20,504, 164043 and 234839 to the end. So our Top vs Bottom rule matches bwsim with alliances, and the remaining divergence is in logic both engines share, like A. 160909 (1.18-1.20 format) cannot be checked.
+- **The real onsets are late.** 184431 at 20,190 (not 10,895), 164043 at 51,592, 160909 at 25,330. Each time SC:R has a free unit slot that OpenBW does not have yet: in 184431 a slot freed by a Dragoon killed at 20,132 is already reused by a Zergling of player 1 at 20,148; in 164043 SC:R gives Dragoons of player 0 the fresh slots that OpenBW gives to Interceptors of player 4 (50,309-50,944); in 160909 Photon Cannons die earlier in SC:R. So either units die earlier in SC:R fights or their slots are freed sooner. The same lead applies to A.
+
 ### D. Air-unit damage drift in long 1v1 games (5 games)
 
 Signature: with `-hp`, the first difference is a few hit points on air units in a fight: Mutalisk (65 vs 62, 120 vs 118), Scourge (23 vs 25), Dropship (140 vs 135), Wraith (99 vs 98). After that the RNG drifts and Zerg larvae move differently. Ladder and ShieldBattery, 12,000-36,000 frames.
@@ -135,4 +141,4 @@ OPENBW_DATA=testdata/bwdata /tmp/sweep -oracle-wasm bwsim.wasm -oracle-data sim.
 python3 tools/desync/sweep/summary.py rows.jsonl -v
 ```
 
-Needs Node. Uses every CPU and reruns skip rows already in `-out`. 1,096 games took 43 minutes on 16 cores, most of it the 8-player games of 50,000-90,000 frames (5-10 minutes each). 500 ladder games take about 5 minutes. `tools/desync/tagmiss` prints each failing selection with the unit our engine has in that slot.
+Needs Node. Uses every CPU and reruns skip rows already in `-out`. 1,096 games took 43 minutes on 16 cores, most of it the 8-player games of 50,000-90,000 frames (5-10 minutes each). 500 ladder games take about 5 minutes. `tools/desync/tagmiss` prints each failing selection with the unit our engine has in that slot. `gotags -grace 12` does not count a tag whose unit died at most 12 frames before the command (command latency, see C); without it, long team games with high latency reach 20 misses while in sync.
