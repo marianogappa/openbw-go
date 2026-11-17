@@ -31,6 +31,10 @@ type Rules struct {
 	// move to it crosses any unwalkable terrain, including a small island that BW's movement check skips.
 	// SC:R does this: on Attitude SE 2.1 the speck under the right-hand geysers makes it pick the second spot.
 	StrictConstructionSpotTerrainCheck bool
+	// SkipStackedMapUnits drops a melee map's UNIT-chunk unit when THG2 already created a unit of the same
+	// type at the same position. SC:R creates only one: ShieldBattery's Anaconda 1.2 and Nostalgic 0.99
+	// place each neutral Lurker Egg in both chunks, and every later unit index is shifted by the extra eggs.
+	SkipStackedMapUnits bool
 }
 
 func DefaultRules() Rules {

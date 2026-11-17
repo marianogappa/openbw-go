@@ -36,6 +36,7 @@ type RulesInfo struct {
 	FlyingSCVFix                       bool
 	TopVsBottomAlliances               bool
 	StrictConstructionSpotTerrainCheck bool
+	SkipStackedMapUnits                bool
 }
 
 // ObjectLimits are the engine's object pool sizes.
@@ -54,6 +55,7 @@ func rulesInfo(source rulesSource, rules bwgame.Rules) RulesInfo {
 		FlyingSCVFix:                       rules.FlyingSCVFix,
 		TopVsBottomAlliances:               rules.TopVsBottomAlliances,
 		StrictConstructionSpotTerrainCheck: rules.StrictConstructionSpotTerrainCheck,
+		SkipStackedMapUnits:                rules.SkipStackedMapUnits,
 	}
 }
 

@@ -413,6 +413,7 @@ func explainRules(data *openbw.Data, replay []byte, prepared *downgrade.Prepared
 		{"disabled thingy units", func(r *bwgame.Rules) { r.DisabledThingyUnits = scr.DisabledThingyUnits }},
 		{"order allocation", func(r *bwgame.Rules) { r.OrderAllocationRule = scr.OrderAllocationRule }},
 		{"flying SCV fix", func(r *bwgame.Rules) { r.FlyingSCVFix = scr.FlyingSCVFix }},
+		{"stacked map units", func(r *bwgame.Rules) { r.SkipStackedMapUnits = scr.SkipStackedMapUnits }},
 	}
 	var causes []string
 	for _, s := range singles {

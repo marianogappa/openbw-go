@@ -380,6 +380,14 @@ No replay changes from clean to desynced.
 
 The fix: `Rules.StrictConstructionSpotTerrainCheck` (on in `scrrules.FromSettings`). The construction-spot check counts every contour edge in the movement box. Unit movement keeps BW's check. Default (OpenBW) rules are unchanged, so `difftest` against unpatched C++ OpenBW is unaffected. `tools/scrharness/openbw-scr.patch` does not have this rule yet.
 
+## Root cause 7: stacked map units (cluster E, 2026-11-17)
+
+ShieldBattery's Anaconda 1.2 and Nostalgic 0.99 place each neutral Lurker Egg twice: as a `THG2` unit and as a `UNIT` entry of the same type at the same position (7 and 23 eggs). OpenBW creates both. SC:R creates only the `THG2` one, so every unit created after a skipped egg has an index 1 lower per skipped egg: the players' start units are off by 7 (Anaconda) and 18-23 (Nostalgic), and the first selection already holds another player's units (frame 10-13).
+
+Evidence: in all 4 games the right-clicked minerals match our indexes shifted by exactly the number of `UNIT` eggs created before them (0 before the first egg, +4 between the first 4 and the last 3 on Anaconda, +7 after). No other map in 3,733 own and ShieldBattery replays or 3,232 ladder replays has a `UNIT` unit stacked on a `THG2` unit, so the rule changes nothing else. bwsim shares the bug.
+
+`Rules.SkipStackedMapUnits` (on in `scrrules.FromSettings`): in a melee game, a `UNIT` entry is not created when `THG2` already created a unit of the same type at the same position. All 4 games pass the tag test (341-2,602 → 1-3 inconsistent selections). The 227 ShieldBattery games are otherwise unchanged.
+
 ## Tools (`tools/desync/`)
 
 - `tracer.cpp`, `Makefile` (`make OPENBW=<copy> OUT=<binary>`): plays a downgraded replay on an OpenBW copy. Flags:
