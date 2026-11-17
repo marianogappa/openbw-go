@@ -7,7 +7,8 @@ import (
 
 // FromSettings gives the rules for settings: the object limits (the unit pool too), disabled THG2 units, the order
 // allocation rule, the flying SCV fix, the Top vs Bottom team alliances, the strict construction-spot
-// terrain check and the stacked map unit rule.
+// terrain check, the hidden control groups, the stacked map unit rule, the Ghost's nuke target, the nuke's
+// detonation frame and a new unit's Halo Rockets spots.
 func FromSettings(settings downgrade.SCRSettings) bwgame.Rules {
 	return bwgame.Rules{
 		Limits: bwgame.ObjectLimits{
@@ -25,6 +26,9 @@ func FromSettings(settings downgrade.SCRSettings) bwgame.Rules {
 		StrictConstructionSpotTerrainCheck: true,
 		HiddenControlGroups:                true,
 		SkipStackedMapUnits:                true,
+		NukePaintTargetsUnit:               true,
+		NukeDetonatesOnArrival:             true,
+		NewUnitHitNearTargetIndex:          true,
 	}
 }
 

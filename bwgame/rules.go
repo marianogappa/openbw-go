@@ -44,6 +44,17 @@ type Rules struct {
 	// type at the same position. SC:R creates only one: ShieldBattery's Anaconda 1.2 and Nostalgic 0.99
 	// place each neutral Lurker Egg in both chunks, and every later unit index is shifted by the extra eggs.
 	SkipStackedMapUnits bool
+	// NukePaintTargetsUnit makes a Ghost told to nuke a unit aim at that unit. OpenBW gives the NukeUnit
+	// order the Ghost itself as target, so the Ghost launches at once, without turning, at its own position.
+	NukePaintTargetsUnit bool
+	// NukeDetonatesOnArrival detonates a Nuclear Missile in the order step where it reaches its target. The
+	// missile's iscript signals at once, but OpenBW checks the signal only at the next order step, up to 8
+	// frames later, so the missile and its explosion stay that much longer.
+	NukeDetonatesOnArrival bool
+	// NewUnitHitNearTargetIndex starts a new unit's Halo Rockets at the first of the 14 spots around the
+	// target. OpenBW keeps the count of the unit that had the slot before, so a Valkyrie built in a dead
+	// Valkyrie's slot aims its rockets at other spots than in SC:R.
+	NewUnitHitNearTargetIndex bool
 }
 
 func DefaultRules() Rules {

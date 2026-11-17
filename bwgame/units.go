@@ -719,6 +719,9 @@ func (f *StateFunctions) initializeUnit(u *Unit, unitType *UnitTypeT, pos Xy, ow
 	u.UserActionFlags = 0
 	u.PathingFlags = 0
 	u.PreviousHp = 1
+	if f.gameSt.Rules.NewUnitHitNearTargetIndex {
+		u.NextHitNearTargetPositionIndex = 0
+	}
 
 	u.Building.Rally = Target{}
 
