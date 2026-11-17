@@ -835,11 +835,21 @@ func (f *StateFunctions) isMovingAlongPath(u *Unit) bool {
 		return true
 	}
 	if u.Path.CurrentShortPathIndex >= uint(len(u.Path.ShortPath))-1 {
-		if f.getRegionAt(u.Sprite.Position) != u.Path.LongPath[u.Path.CurrentLongPathIndex] {
+		if f.getRegionAt(u.Sprite.Position) != f.pathLongPathRegion(u.Path, u.Path.CurrentLongPathIndex) {
 			return true
 		}
 	}
 	return false
+}
+
+// pathLongPathRegion returns nil past the end of the long path. A path whose short path was cut to 23 steps
+// keeps one region but can keep a long path index of 1, and BW reads a stale slot there that is not the
+// unit's region: the unit keeps moving along the path.
+func (f *StateFunctions) pathLongPathRegion(path *Path, index uint) *Region {
+	if index >= uint(len(path.LongPath)) {
+		return nil
+	}
+	return path.LongPath[index]
 }
 
 func (f *StateFunctions) setUnitImmovable(u *Unit) {
