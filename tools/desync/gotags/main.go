@@ -30,6 +30,10 @@ type result struct {
 type checker struct {
 	funcs  *bwgame.ReplayFunctions
 	result result
+	// grace forgives a tag whose unit died at most this many frames before the command: the player
+	// selected it before it died, and the command ran after the command latency.
+	grace  int32
+	deaths map[uint16]int32
 }
 
 func (c *checker) beforeAction(owner, actionID int32, payload []byte) {
@@ -62,12 +66,22 @@ func (c *checker) tagIsInconsistent(id bwgame.UnitID, owner int32, multi bool) b
 	}
 	u := c.funcs.UnitByID(id)
 	if u == nil {
-		return true
+		return !c.diedWithinGrace(id)
 	}
 	return multi && u.Owner != owner
 }
 
-func check(global *bwgame.GlobalState, path string, useSCRRules bool) (res result) {
+func (c *checker) diedWithinGrace(id bwgame.UnitID) bool {
+	died, ok := c.deaths[id.RawValue]
+	return ok && c.funcs.State().CurrentFrame-died <= c.grace
+}
+
+func (c *checker) unitDestroyed(u *bwgame.Unit) {
+	id := bwgame.UnitID{RawValue: uint16(u.Index+1) | uint16(u.UnitIDGeneration%32)<<11}
+	c.deaths[id.RawValue] = c.funcs.State().CurrentFrame
+}
+
+func check(global *bwgame.GlobalState, path string, useSCRRules bool, grace int) (res result) {
 	defer func() {
 		if r := recover(); r != nil {
 			res.err = fmt.Errorf("%v", r)
@@ -87,6 +101,11 @@ func check(global *bwgame.GlobalState, path string, useSCRRules bool) (res resul
 	}
 	c := &checker{funcs: bwgame.NewReplayFunctions(st, &bwgame.ActionState{}, &bwgame.ReplayState{})}
 	c.funcs.BeforeAction = c.beforeAction
+	if grace > 0 {
+		c.grace = int32(grace)
+		c.deaths = map[uint16]int32{}
+		c.funcs.Hooks.OnUnitDestroy = c.unitDestroyed
+	}
 	if err := c.funcs.LoadReplayData(loadable); err != nil {
 		c.result.err = err
 		return c.result
@@ -104,9 +123,10 @@ func check(global *bwgame.GlobalState, path string, useSCRRules bool) (res resul
 func main() {
 	data := flag.String("data", cmp.Or(os.Getenv("OPENBW_DATA"), "testdata/bwdata"), "game data directory")
 	useSCRRules := flag.Bool("scr-rules", false, "run the engine with the replay's SC:R rules")
+	grace := flag.Int("grace", 0, "forgive tags of units that died at most this many frames before the command (command latency)")
 	workers := flag.Int("workers", runtime.NumCPU(), "replays checked in parallel")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: gotags [-data dir] [-scr-rules] [-workers n] replay.rep...")
+		fmt.Fprintln(os.Stderr, "usage: gotags [-data dir] [-scr-rules] [-grace frames] [-workers n] replay.rep...")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -128,7 +148,7 @@ func main() {
 		go func() {
 			defer wg.Done()
 			for i := range jobs {
-				lines[i] = formatResult(paths[i], check(global, paths[i], *useSCRRules))
+				lines[i] = formatResult(paths[i], check(global, paths[i], *useSCRRules, *grace))
 			}
 		}()
 	}
