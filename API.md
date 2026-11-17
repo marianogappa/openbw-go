@@ -172,11 +172,11 @@ Fields that do not apply have explicit sentinels: `UnitTypeNone` for a unit type
 ## Unit IDs
 
 ```go
-type UnitID uint32 // bits 0-10: index + 1 (1..1700); bits 11-31: generation mod 2^21; 0: no unit
+type UnitID uint32 // bits 0-12: index + 1 (1..1700, or the SC:R index up to 3400 with the LMTS unit pool); bits 13-31: generation mod 2^19; 0: no unit
 
 func (id UnitID) Index() uint16
 func (id UnitID) Generation() uint32
-func (id UnitID) LegacyTag() uint16             // 1.16 tag and OpenBW unit_id_t
+func (id UnitID) LegacyTag() uint16             // 1.16 tag and OpenBW unit_id_t (index up to 2047)
 func (id UnitID) MatchesSCRTag(tag uint32) bool // the downgrade's own 1.21 tag mapping
 ```
 
@@ -229,7 +229,7 @@ Effects of orders after the command returns (kills, spells, Mind Control), Larva
 | Report fighters, mines, hallucinations and spell units, with a `Class`. | **Leave them out**: Interceptor kills could not name the killer, and mine, Scarab and hallucination lives would be missing. |
 | `UnitDestroyed` at `killUnit` with a reason from the call site. | **At removal**: the killer is gone. **Killer from `LastAttackingPlayer`**: set by any damage, not the kill. |
 | Refinery death is `UnitDestroyed` with `Reverted`; the ID lives on. | **A new geyser ID**: the engine keeps the same unit; later events use the old ID. |
-| Unique `UnitID` from the 21-bit generation. | **16-bit `unit_id_t`**: wraps. **A creation counter**: cannot map to replay tags. |
+| Unique `UnitID` from the 19-bit generation. | **16-bit `unit_id_t`**: wraps. **A creation counter**: cannot map to replay tags. |
 | Rejection reasons from hooks at the engine's own `return false` sites. | **Re-check costs and supply outside the engine**: a second copy of engine logic that can drift. |
 | Production links by mirroring `BuildQueue` operations. | **Match by player, type and time**: guesses. **An origin field in `bwgame.Unit`**: changes state that the hash sees. |
 | Map units are frame 0 events. | **Leave them out**: minerals and geysers die or become refineries. |

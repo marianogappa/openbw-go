@@ -7,14 +7,17 @@ import (
 	"github.com/marianogappa/openbw-go/downgrade"
 )
 
-// UnitID is unique within a game: bits 0-10 are the unit index + 1 (1..1700),
-// bits 11-31 are the slot's generation modulo 2^21. 0 means no unit.
+// UnitID is unique within a game: bits 0-12 are the unit index + 1 (1..1700, or up to 3400 with SC:R's
+// LMTS unit pool, where it is the SC:R index), bits 13-31 are the slot's generation modulo 2^19. 0 means no unit.
 type UnitID uint32
 
 const (
-	unitIndexBits       = 11
-	unitGenerationLimit = 1 << 21
+	unitIndexBits       = 13
+	unitGenerationLimit = 1 << (32 - unitIndexBits)
+	legacyIndexBits     = 11
 	legacyGenerations   = 32
+	wideTagIndexBits    = 12
+	wideTagGenerations  = 16
 )
 
 func unitIDOf(u *bwgame.Unit) UnitID {
@@ -24,20 +27,35 @@ func unitIDOf(u *bwgame.Unit) UnitID {
 	return UnitID(uint32(u.Index+1) | (u.UnitIDGeneration%unitGenerationLimit)<<unitIndexBits)
 }
 
-// Index is the unit index + 1 (1..1700).
+// Index is the unit index + 1.
 func (id UnitID) Index() uint16 { return uint16(id & (1<<unitIndexBits - 1)) }
 
-// Generation is how many times the index was reused, modulo 2^21.
+// Generation is how many times the index was reused, modulo 2^19.
 func (id UnitID) Generation() uint32 { return uint32(id) >> unitIndexBits }
 
 // LegacyTag is the 1.16 unit tag and OpenBW unit_id_t: index | (generation%32)<<11.
+// Only an index up to 2,047 fits it.
 func (id UnitID) LegacyTag() uint16 {
-	return id.Index() | uint16(id.Generation()%legacyGenerations)<<unitIndexBits
+	return id.Index() | uint16(id.Generation()%legacyGenerations)<<legacyIndexBits
 }
 
 // MatchesSCRTag tells if a 1.21 unit tag of this game's replay refers to the unit, with the downgrade's own mapping.
 func (g *Game) MatchesSCRTag(id UnitID, tag uint32) bool {
-	return id != 0 && downgrade.LegacyUnitTagFor(g.prepared.Settings, tag) == id.LegacyTag()
+	return id != 0 && downgrade.EngineUnitTag(g.prepared.Settings, g.unitPool(), tag) == g.engineTag(id)
+}
+
+func (g *Game) unitPool() uint32 {
+	if g.st == nil {
+		return bwgame.UnitLimit
+	}
+	return uint32(g.st.Game.Rules.ObjectLimits().Units)
+}
+
+func (g *Game) engineTag(id UnitID) uint16 {
+	if g.unitPool() <= 1<<legacyIndexBits-1 {
+		return id.LegacyTag()
+	}
+	return id.Index() | uint16(id.Generation()%wideTagGenerations)<<wideTagIndexBits
 }
 
 // UnitType is a units.dat ID.

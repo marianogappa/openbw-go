@@ -1470,8 +1470,7 @@ func (f *ActionFunctions) readSelectionUnits(r *DataReader, errorFormat string) 
 	}
 	units := make([]*Unit, 0, 12)
 	for i := uint(0); i != n; i++ {
-		uid := UnitID{RawValue: r.GetU16()}
-		units = append(units, f.getUnitByID(uid))
+		units = append(units, f.UnitByTag(r.GetU16()))
 	}
 	return units
 }
@@ -1493,7 +1492,7 @@ func readQueueFlag(r *DataReader) bool {
 }
 
 func (f *ActionFunctions) readUnitByID(r *DataReader) *Unit {
-	return f.getUnitByID(UnitID{RawValue: r.GetU16()})
+	return f.UnitByTag(r.GetU16())
 }
 
 func (f *ActionFunctions) readOptionalUnitType(r *DataReader) *UnitTypeT {

@@ -93,7 +93,18 @@ func TestNarrowSelectionTags(t *testing.T) {
 		payload = binary.LittleEndian.AppendUint32(payload, tag121)
 	}
 	want := []byte{3, 0x10, 0x0e, 0x6f, 0x45, 0, 0}
-	if got := narrowSelectionTags(payload, scrUnitCapacity); string(got) != string(want) {
+	if got := narrowSelectionTags(payload, unitTagLayout{unitLimit: scrUnitCapacity, pool: openBWUnitCapacity}); string(got) != string(want) {
+		t.Errorf("got % x, want % x", got, want)
+	}
+}
+
+func TestWideSelectionTagsKeepTheSCRIndex(t *testing.T) {
+	payload := []byte{4}
+	for _, tag121 := range []uint32{0x00002cb4, 0x00010c13, 0x00000123, 0} {
+		payload = binary.LittleEndian.AppendUint32(payload, tag121)
+	}
+	want := []byte{4, 0xb4, 0x1c, 0x13, 0x8c, 0x23, 0x01, 0, 0}
+	if got := narrowSelectionTags(payload, unitTagLayout{unitLimit: scrUnitCapacity, pool: scrUnitCapacity}); string(got) != string(want) {
 		t.Errorf("got % x, want % x", got, want)
 	}
 }

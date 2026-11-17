@@ -7,7 +7,6 @@ import (
 	"os"
 
 	"github.com/marianogappa/openbw-go/bwgame"
-	"github.com/marianogappa/openbw-go/downgrade"
 	"github.com/marianogappa/openbw-go/scrrules"
 )
 
@@ -27,13 +26,13 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	loadable, settings, err := downgrade.PrepareForOpenBW(raw)
+	prepared, rules, err := scrrules.Prepare(raw, *useSCRRules)
 	if err != nil {
 		panic(err)
 	}
 	st := bwgame.NewState(global, bwgame.NewGameState())
 	if *useSCRRules {
-		st.Game.Rules = scrrules.FromSettings(settings)
+		st.Game.Rules = rules
 	}
 	f := bwgame.NewReplayFunctions(st, &bwgame.ActionState{}, &bwgame.ReplayState{})
 	inWindow := func() bool { return int(st.CurrentFrame) >= *from && int(st.CurrentFrame) <= *to }
@@ -46,7 +45,7 @@ func main() {
 			n := int(payload[0])
 			for i := 0; i < n && 2+2*i < len(payload); i++ {
 				tag := uint16(payload[1+2*i]) | uint16(payload[2+2*i])<<8
-				u := f.UnitByID(bwgame.UnitID{RawValue: tag})
+				u := f.UnitByTag(tag)
 				if u == nil {
 					line += fmt.Sprintf(" [%#x:MISSING]", tag)
 				} else {
@@ -59,7 +58,7 @@ func main() {
 			tag := uint16(payload[4]) | uint16(payload[5])<<8
 			line += fmt.Sprintf(" pos=(%d,%d)", x, y)
 			if tag != 0 {
-				if u := f.UnitByID(bwgame.UnitID{RawValue: tag}); u == nil {
+				if u := f.UnitByTag(tag); u == nil {
 					line += fmt.Sprintf(" target=[%#x:MISSING]", tag)
 				} else {
 					line += fmt.Sprintf(" target=[%d:p%d %v %v]", tag&0x7ff, u.Owner, u.UnitType.ID, u.Position)
@@ -96,7 +95,7 @@ func main() {
 	f.Hooks.OnPlayerLeft = func(owner int32, dropped bool) {
 		fmt.Printf("  left f=%d owner=%d dropped=%v\n", st.CurrentFrame, owner, dropped)
 	}
-	if err := f.LoadReplayData(loadable); err != nil {
+	if err := f.LoadReplayData(prepared.Loadable); err != nil {
 		panic(err)
 	}
 	rs := f.ReplayState()

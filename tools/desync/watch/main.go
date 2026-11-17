@@ -7,7 +7,6 @@ import (
 	"os"
 
 	"github.com/marianogappa/openbw-go/bwgame"
-	"github.com/marianogappa/openbw-go/downgrade"
 	"github.com/marianogappa/openbw-go/scrrules"
 )
 
@@ -29,12 +28,12 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	loadable, settings, err := downgrade.PrepareForOpenBW(raw)
+	prepared, rules, err := scrrules.Prepare(raw, true)
 	if err != nil {
 		panic(err)
 	}
 	st := bwgame.NewState(global, bwgame.NewGameState())
-	st.Game.Rules = scrrules.FromSettings(settings)
+	st.Game.Rules = rules
 	f := bwgame.NewReplayFunctions(st, &bwgame.ActionState{}, &bwgame.ReplayState{})
 	inWindow := func() bool { return int(st.CurrentFrame) >= *from && int(st.CurrentFrame) <= *to }
 	watched := func(u *bwgame.Unit) bool {
@@ -53,7 +52,7 @@ func main() {
 			fmt.Printf("f=%d destroy %s\n", st.CurrentFrame, describe(u))
 		}
 	}
-	if err := f.LoadReplayData(loadable); err != nil {
+	if err := f.LoadReplayData(prepared.Loadable); err != nil {
 		panic(err)
 	}
 	for !f.IsDone() && int(st.CurrentFrame) <= *to {

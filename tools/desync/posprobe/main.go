@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 
 	"github.com/marianogappa/openbw-go/bwgame"
-	"github.com/marianogappa/openbw-go/downgrade"
 	"github.com/marianogappa/openbw-go/scrrules"
 )
 
@@ -27,12 +26,12 @@ func main() {
 		if err != nil {
 			panic(err)
 		}
-		loadable, settings, err := downgrade.PrepareForOpenBW(raw)
+		prepared, rules, err := scrrules.Prepare(raw, true)
 		if err != nil {
 			panic(err)
 		}
 		st := bwgame.NewState(global, bwgame.NewGameState())
-		st.Game.Rules = scrrules.FromSettings(settings)
+		st.Game.Rules = rules
 		f := bwgame.NewReplayFunctions(st, &bwgame.ActionState{}, &bwgame.ReplayState{})
 		name := filepath.Base(path)
 		f.BeforeAction = func(owner, actionID int32, payload []byte) {
@@ -45,7 +44,7 @@ func main() {
 			if tag == 0 {
 				return
 			}
-			u := f.UnitByID(bwgame.UnitID{RawValue: tag})
+			u := f.UnitByTag(tag)
 			if u == nil {
 				fmt.Printf("%s f=%d p%d click (%d,%d) target %d MISSING\n", name, st.CurrentFrame, owner, x, y, tag&0x7ff)
 				return
@@ -61,7 +60,7 @@ func main() {
 				fmt.Printf("%s f=%d p%d click (%d,%d) target u%d p%d t%v at %v off=(%d,%d) order=%v%s\n", name, st.CurrentFrame, owner, x, y, u.Index+1, u.Owner, u.UnitType.ID, u.Position, dx, dy, u.OrderType.ID, extra)
 			}
 		}
-		if err := f.LoadReplayData(loadable); err != nil {
+		if err := f.LoadReplayData(prepared.Loadable); err != nil {
 			panic(err)
 		}
 		for !f.IsDone() && int(st.CurrentFrame) <= *to {

@@ -375,6 +375,30 @@ func (f *StateFunctions) getUnitByID(id UnitID) *Unit {
 	return u
 }
 
+// UnitByTag is the unit a command's unit tag refers to, nil if that unit no longer exists.
+func (f *StateFunctions) UnitByTag(tag uint16) *Unit {
+	if !f.gameSt.Rules.WideUnitTags() {
+		return f.getUnitByID(UnitID{RawValue: uint32(tag)})
+	}
+	idx := uint(tag & (1<<WideUnitTagIndexBits - 1))
+	if idx == 0 {
+		return nil
+	}
+	u := f.getUnit(idx - 1)
+	if u == nil || u.UnitIDGeneration%WideUnitTagGenerations != uint32(tag>>WideUnitTagIndexBits) {
+		return nil
+	}
+	return u
+}
+
+// UnitTagIndex is the unit index + 1 that a command's unit tag holds, 0 for no unit.
+func (f *StateFunctions) UnitTagIndex(tag uint16) uint {
+	if !f.gameSt.Rules.WideUnitTags() {
+		return UnitID{RawValue: uint32(tag)}.Index()
+	}
+	return uint(tag & (1<<WideUnitTagIndexBits - 1))
+}
+
 func (f *StateFunctions) getUnitID(u *Unit) UnitID {
 	if u == nil {
 		return UnitID{}

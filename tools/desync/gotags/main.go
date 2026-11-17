@@ -11,7 +11,6 @@ import (
 	"sync"
 
 	"github.com/marianogappa/openbw-go/bwgame"
-	"github.com/marianogappa/openbw-go/downgrade"
 	"github.com/marianogappa/openbw-go/scrrules"
 )
 
@@ -42,8 +41,8 @@ func (c *checker) beforeAction(owner, actionID int32, payload []byte) {
 	}
 	bad := 0
 	for i := range n {
-		raw := uint16(payload[1+2*i]) | uint16(payload[2+2*i])<<8
-		if c.tagIsInconsistent(bwgame.UnitID{RawValue: raw}, owner, n > 1) {
+		tag := uint16(payload[1+2*i]) | uint16(payload[2+2*i])<<8
+		if c.tagIsInconsistent(tag, owner, n > 1) {
 			bad++
 		}
 	}
@@ -56,11 +55,11 @@ func (c *checker) beforeAction(owner, actionID int32, payload []byte) {
 	}
 }
 
-func (c *checker) tagIsInconsistent(id bwgame.UnitID, owner int32, multi bool) bool {
-	if id.Index() == 0 {
+func (c *checker) tagIsInconsistent(tag uint16, owner int32, multi bool) bool {
+	if c.funcs.UnitTagIndex(tag) == 0 {
 		return false
 	}
-	u := c.funcs.UnitByID(id)
+	u := c.funcs.UnitByTag(tag)
 	if u == nil {
 		return true
 	}
@@ -77,17 +76,17 @@ func check(global *bwgame.GlobalState, path string, useSCRRules bool) (res resul
 	if err != nil {
 		return result{err: err}
 	}
-	loadable, settings, err := downgrade.PrepareForOpenBW(data)
+	prepared, rules, err := scrrules.Prepare(data, useSCRRules)
 	if err != nil {
 		return result{err: err}
 	}
 	st := bwgame.NewState(global, bwgame.NewGameState())
 	if useSCRRules {
-		st.Game.Rules = scrrules.FromSettings(settings)
+		st.Game.Rules = rules
 	}
 	c := &checker{funcs: bwgame.NewReplayFunctions(st, &bwgame.ActionState{}, &bwgame.ReplayState{})}
 	c.funcs.BeforeAction = c.beforeAction
-	if err := c.funcs.LoadReplayData(loadable); err != nil {
+	if err := c.funcs.LoadReplayData(prepared.Loadable); err != nil {
 		c.result.err = err
 		return c.result
 	}

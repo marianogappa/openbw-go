@@ -201,7 +201,7 @@ func (st *State) newObjectContainers() {
 	if st.Game != nil {
 		limits = st.Game.Rules.ObjectLimits()
 	}
-	st.UnitsContainer = NewObjectContainer[Unit](UnitLimit, 17)
+	st.UnitsContainer = NewObjectContainer[Unit](limits.Units, 17)
 	st.BulletsContainer = NewObjectContainer[Bullet](limits.Bullets, 10)
 	st.SpritesContainer = NewObjectContainer[Sprite](limits.Sprites, 25)
 	st.ImagesContainer = NewObjectContainer[Image](limits.Images, 50)

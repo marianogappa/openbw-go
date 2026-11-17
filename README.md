@@ -139,11 +139,11 @@ More: [API.md](API.md) (the whole API and its design decisions), [example_test.g
 
 `Options.Rules` selects the engine rules. `RulesAuto` (the default) uses the replay's SC:R settings (`LMTS`, `BFIX`, `GCFG`) for SC:R replays, and exact OpenBW behaviour for legacy replays. `RulesOpenBW` forces exact OpenBW behaviour. `Game.Info().Rules` tells which rules a game runs with.
 
-- Object limits from `LMTS`: bullets, sprites, images, orders and lone sprites. Only the pool sizes change; the allocation order stays the same.
+- Object limits from `LMTS`: bullets, sprites, images, orders, lone sprites and units. Only the pool sizes change; the allocation order stays the same. With SC:R's 3,400-unit pool a unit's index is its SC:R index.
 - Disabled `THG2` units (the Pole Star 1.1 doors): the engine creates them disabled and without collision. OpenBW stops with `disable thingy unit`.
 - The `BFIX`/`GCFG` order allocation rule and the flying SCV fix.
 
-The unit limit stays 1,700. `downgrade` maps the 1.21 unit indexes to 1.16 tags on that assumption, and no game in the samples comes close. Details: [docs/desync.md](docs/desync.md) and [downgrade/README.md](downgrade/README.md).
+Long 8-player games pass 1,700 live units, so the engine uses the `LMTS` unit pool. `downgrade.PrepareForUnitPool` then writes wide unit tags (12-bit SC:R index, generation modulo 16). Details: [docs/desync.md](docs/desync.md) and [downgrade/README.md](downgrade/README.md).
 
 ## Development
 

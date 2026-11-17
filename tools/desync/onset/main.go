@@ -11,7 +11,6 @@ import (
 	"sync"
 
 	"github.com/marianogappa/openbw-go/bwgame"
-	"github.com/marianogappa/openbw-go/downgrade"
 	"github.com/marianogappa/openbw-go/scrrules"
 )
 
@@ -43,12 +42,12 @@ func run(global *bwgame.GlobalState, path string) (res result) {
 	if err != nil {
 		return result{err: err}
 	}
-	loadable, settings, err := downgrade.PrepareForOpenBW(data)
+	prepared, rules, err := scrrules.Prepare(data, true)
 	if err != nil {
 		return result{err: err}
 	}
 	st := bwgame.NewState(global, bwgame.NewGameState())
-	st.Game.Rules = scrrules.FromSettings(settings)
+	st.Game.Rules = rules
 	f := bwgame.NewReplayFunctions(st, &bwgame.ActionState{}, &bwgame.ReplayState{})
 	f.BeforeAction = func(owner, actionID int32, payload []byte) {
 		if actionID != 0x09 && actionID != 0x0a || len(payload) == 0 {
@@ -59,11 +58,11 @@ func run(global *bwgame.GlobalState, path string) (res result) {
 			return
 		}
 		for i := range n {
-			id := bwgame.UnitID{RawValue: uint16(payload[1+2*i]) | uint16(payload[2+2*i])<<8}
-			if id.Index() == 0 {
+			tag := uint16(payload[1+2*i]) | uint16(payload[2+2*i])<<8
+			if f.UnitTagIndex(tag) == 0 {
 				continue
 			}
-			if u := f.UnitByID(id); u == nil || n > 1 && u.Owner != owner {
+			if u := f.UnitByTag(tag); u == nil || n > 1 && u.Owner != owner {
 				res.inconsistentFrames = append(res.inconsistentFrames, st.CurrentFrame)
 				return
 			}
@@ -72,7 +71,7 @@ func run(global *bwgame.GlobalState, path string) (res result) {
 	f.Hooks.OnVictoryState = func(owner, state int32) {
 		res.victoryEvents = append(res.victoryEvents, victoryEvent{st.CurrentFrame, owner, state})
 	}
-	if err := f.LoadReplayData(loadable); err != nil {
+	if err := f.LoadReplayData(prepared.Loadable); err != nil {
 		res.err = err
 		return res
 	}

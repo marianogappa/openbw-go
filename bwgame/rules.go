@@ -8,6 +8,7 @@ type ObjectLimits struct {
 	LoneSprites uint
 	Bullets     uint
 	Orders      uint
+	Units       uint
 }
 
 var Legacy116ObjectLimits = ObjectLimits{
@@ -16,7 +17,11 @@ var Legacy116ObjectLimits = ObjectLimits{
 	LoneSprites: 500,
 	Bullets:     100,
 	Orders:      2000,
+	Units:       UnitLimit,
 }
+
+// MaxUnitLimit is the largest unit pool whose indexes fit the 12-bit index of a wide unit tag.
+const MaxUnitLimit = 1<<WideUnitTagIndexBits - 1
 
 type Rules struct {
 	Limits              ObjectLimits
@@ -48,7 +53,15 @@ func (r Rules) ObjectLimits() ObjectLimits {
 	orDefault(&limits.LoneSprites, Legacy116ObjectLimits.LoneSprites)
 	orDefault(&limits.Bullets, Legacy116ObjectLimits.Bullets)
 	orDefault(&limits.Orders, Legacy116ObjectLimits.Orders)
+	orDefault(&limits.Units, Legacy116ObjectLimits.Units)
+	limits.Units = min(limits.Units, MaxUnitLimit)
 	return limits
+}
+
+// WideUnitTags tells if command unit tags use the wide layout (WideUnitTagIndexBits of index, the rest
+// generation), because the unit pool has indexes that the 11-bit index of a 1.16 tag cannot hold.
+func (r Rules) WideUnitTags() bool {
+	return r.ObjectLimits().Units > unitIDLowIndexMask
 }
 
 func (r Rules) OrderSupplyLowThreshold() uint {

@@ -12,7 +12,6 @@ import (
 
 	openbw "github.com/marianogappa/openbw-go"
 	"github.com/marianogappa/openbw-go/bwgame"
-	"github.com/marianogappa/openbw-go/downgrade"
 )
 
 type costConfig struct {
@@ -21,7 +20,7 @@ type costConfig struct {
 }
 
 func runPlain(data *openbw.Data, replay []byte) (int32, int, any, error) {
-	prepared, err := downgrade.Prepare(replay)
+	prepared, rules, err := prepareAuto(replay)
 	if err != nil {
 		return 0, 0, nil, err
 	}
@@ -30,7 +29,7 @@ func runPlain(data *openbw.Data, replay []byte) (int32, int, any, error) {
 		return 0, 0, nil, err
 	}
 	st := bwgame.NewState(global, bwgame.NewGameState())
-	st.Game.Rules = engineRules(prepared, openbw.RulesAuto)
+	st.Game.Rules = rules
 	f := bwgame.NewReplayFunctions(st, &bwgame.ActionState{}, &bwgame.ReplayState{})
 	if err := f.LoadReplayData(prepared.Loadable); err != nil {
 		return 0, 0, nil, err

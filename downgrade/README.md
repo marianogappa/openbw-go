@@ -81,6 +81,7 @@ The stream is frame blocks: `u32` frame, `u8` block size, then commands. Each co
   - SC:R has a 3,400-unit array. OpenBW has a 1,700-unit array. Both use the `object_container` order: the first unit gets index 0, the next units get the highest free index. Thus 1.21 index 1 stays 1, and 1.21 index 1,701-3,400 becomes 1-1,700.
   - The generation is kept modulo 32.
   - A tag with index 0 or an index that OpenBW cannot have becomes 0 (no unit).
+  - `PrepareForUnitPool(replay, pool)` with a pool above 2,047 units (SC:R rules use the `LMTS` 3,400) writes wide tags instead: the 1.21 index unchanged in bits 0-11 and the generation modulo 16 in bits 12-15. `EngineUnitTag` gives either layout. `Downgrade` and `Prepare` keep the 1,700-unit layout, for C++ OpenBW.
   - In the cwal.gg sample, every 1.21 tag has index 0, 1 or 1,701-3,400. The old conversion (keep the low 16 bits) made OpenBW miss almost every selection.
 - These commands are dropped. Each drop goes into `Report.Dropped` (ID, frame, player, count, reason):
   - The command ID is not in `actions.h` `read_action` (for example `0x05` keep alive, `0x37` sync, `0x55` latency).

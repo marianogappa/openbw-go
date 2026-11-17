@@ -139,7 +139,7 @@ type SourceCommand struct {
 
 type commandTranslator struct {
 	validPlayerIDs map[byte]bool
-	unitLimit      uint32
+	tags           unitTagLayout
 	dropped        []DroppedCommand
 	commands       []SourceCommand
 	written        int32
@@ -150,9 +150,9 @@ func newCommandIndexer() *commandTranslator {
 	return &commandTranslator{framePositions: map[uint32]int{}}
 }
 
-func newCommandTranslator(slotPlayerIDs [slotCount]uint32, unitLimit uint32) *commandTranslator {
+func newCommandTranslator(slotPlayerIDs [slotCount]uint32, tags unitTagLayout) *commandTranslator {
 	t := newCommandIndexer()
-	t.unitLimit = unitLimit
+	t.tags = tags
 	t.validPlayerIDs = map[byte]bool{}
 	for _, id := range slotPlayerIDs {
 		if id <= 0xff {
@@ -225,7 +225,7 @@ func (t *commandTranslator) splitCommand(frame uint32, block []byte, pos int) (c
 }
 
 func (t *commandTranslator) appendTranslated(out []byte, original command) []byte {
-	cmd := toLegacyCommand(original, t.unitLimit)
+	cmd := toLegacyCommand(original, t.tags)
 	if reason := t.dropReason(cmd); reason != "" {
 		t.drop(original.frame, original.playerID, original.id, reason)
 		return out
@@ -279,12 +279,12 @@ func (t *commandTranslator) indexLegacyBlock(frame uint32, block []byte) bool {
 	return true
 }
 
-func toLegacyCommand(cmd command, unitLimit uint32) command {
+func toLegacyCommand(cmd command, tags unitTagLayout) command {
 	legacyID, is121 := legacyIDOf121[cmd.id]
 	if !is121 {
 		return cmd
 	}
-	return command{frame: cmd.frame, playerID: cmd.playerID, id: legacyID, payload: narrowUnitTags(cmd.id, cmd.payload, unitLimit)}
+	return command{frame: cmd.frame, playerID: cmd.playerID, id: legacyID, payload: narrowUnitTags(cmd.id, cmd.payload, tags)}
 }
 
 func (t *commandTranslator) dropReason(cmd command) string {
@@ -318,30 +318,63 @@ const (
 	unitGenerationShift   = 11
 	unitGenerationCount   = 32
 	firstAllocatedUnitTag = 1
+	wideTagMinPool        = 1 << unitIndexBits
+	wideTagIndexBits      = 12
+	wideTagGenerations    = 16
 )
 
-func narrowUnitTags(id121 byte, payload []byte, unitLimit uint32) []byte {
+func narrowUnitTags(id121 byte, payload []byte, tags unitTagLayout) []byte {
 	switch id121 {
 	case idRightClick121, idTargetedOrder121:
-		return concat(payload[:4], appendLegacyUnitTag(nil, payload[4:8], unitLimit), payload[8:])
+		return concat(payload[:4], appendLegacyUnitTag(nil, payload[4:8], tags), payload[8:])
 	case idUnload121:
-		return appendLegacyUnitTag(nil, payload[:4], unitLimit)
+		return appendLegacyUnitTag(nil, payload[:4], tags)
 	}
-	return narrowSelectionTags(payload, unitLimit)
+	return narrowSelectionTags(payload, tags)
 }
 
-func narrowSelectionTags(payload []byte, unitLimit uint32) []byte {
+func narrowSelectionTags(payload []byte, tags unitTagLayout) []byte {
 	count := int(payload[0])
 	out := make([]byte, 0, 1+count*unitTagSize)
 	out = append(out, payload[0])
 	for i := range count {
-		out = appendLegacyUnitTag(out, payload[1+i*unitTag121Size:], unitLimit)
+		out = appendLegacyUnitTag(out, payload[1+i*unitTag121Size:], tags)
 	}
 	return out
 }
 
-func appendLegacyUnitTag(out, tag121 []byte, unitLimit uint32) []byte {
-	return binary.LittleEndian.AppendUint16(out, legacyUnitTagForLimit(binary.LittleEndian.Uint32(tag121), unitLimit))
+func appendLegacyUnitTag(out, tag121 []byte, tags unitTagLayout) []byte {
+	return binary.LittleEndian.AppendUint16(out, tags.engineTag(binary.LittleEndian.Uint32(tag121)))
+}
+
+// unitTagLayout maps the 1.21 unit tags of a replay with an LMTS unit limit to the 2-byte tags of an
+// engine with a unit pool of pool units.
+type unitTagLayout struct {
+	unitLimit uint32
+	pool      uint32
+}
+
+func (l unitTagLayout) engineTag(tag121 uint32) uint16 {
+	if l.pool < wideTagMinPool {
+		return legacyUnitTagForLimit(tag121, l.unitLimit)
+	}
+	indexBits := uint32(unitIndexBits)
+	if l.unitLimit > openBWUnitCapacity {
+		indexBits = unitIndex121Bits
+	}
+	index := tag121 & (1<<indexBits - 1)
+	if index == 0 || index > l.pool {
+		return 0
+	}
+	generation := (tag121 >> indexBits) % wideTagGenerations
+	return uint16(index | generation<<wideTagIndexBits)
+}
+
+// EngineUnitTag maps a 1.21 unit tag to the 2-byte tag that commands carry for an engine with a pool of
+// pool units: the 1.16 layout up to 2,047 units, else the wide layout (12 bits of index, then the
+// generation modulo 16), where the index is the SC:R index.
+func EngineUnitTag(settings SCRSettings, pool uint32, tag121 uint32) uint16 {
+	return unitTagLayout{unitLimit: settings.Limits.Units, pool: pool}.engineTag(tag121)
 }
 
 // legacyUnitTagForLimit maps a 1.21 tag of a game with the given LMTS unit limit.
