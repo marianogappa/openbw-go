@@ -821,7 +821,9 @@ func (f *StateFunctions) updateBullets() {
 		f.iscriptFlingy = &b.Flingy
 		if b.Sprite != nil {
 			if !f.usHidden(&b.Thingy) {
-				f.setSpriteVisibility(b.Sprite, int32(f.tileVisibility(b.Sprite.Position)))
+				// A missed shot at a unit on the map edge appears up to 30 px off the map. A bullet's
+				// visibility only decides whether it is drawn, so clamping changes no game state.
+				f.setSpriteVisibility(b.Sprite, int32(f.tileVisibility(f.restrictPosToMapBounds(b.Sprite.Position))))
 			}
 			if !f.iscriptExecuteSprite(b.Sprite) {
 				b.Sprite = nil
