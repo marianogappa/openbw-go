@@ -54,8 +54,11 @@ func main() {
 			printed++
 			slot := st.UnitsContainer.TryGet(uint(id.Index()) - 1)
 			desc := "empty slot"
-			if slot != nil {
+			if slot != nil && slot.UnitType != nil && slot.OrderType != nil {
 				desc = fmt.Sprintf("slot has p%d %s gen=%d pos=%v order=%d", slot.Owner, openbw.UnitType(slot.UnitType.ID).Name(), slot.UnitIDGeneration%32, slot.Position, slot.OrderType.ID)
+			}
+			if slot != nil && (slot.UnitType == nil || slot.OrderType == nil) {
+				desc = fmt.Sprintf("slot has dead unit gen=%d", slot.UnitIDGeneration%32)
 			}
 			fmt.Printf("f=%d p%d sel%d idx=%d gen=%d: %s\n", st.CurrentFrame, owner, n, id.Index(), id.Generation(), desc)
 		}
