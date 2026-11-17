@@ -34,6 +34,10 @@ type Rules struct {
 	// NukePaintTargetsUnit makes a Ghost told to nuke a unit aim at that unit. OpenBW gives the NukeUnit
 	// order the Ghost itself as target, so the Ghost launches at once, without turning, at its own position.
 	NukePaintTargetsUnit bool
+	// NukeDetonatesOnArrival detonates a Nuclear Missile in the order step where it reaches its target. The
+	// missile's iscript signals at once, but OpenBW checks the signal only at the next order step, up to 8
+	// frames later, so the missile and its explosion stay that much longer.
+	NukeDetonatesOnArrival bool
 }
 
 func DefaultRules() Rules {

@@ -37,6 +37,7 @@ type RulesInfo struct {
 	TopVsBottomAlliances               bool
 	StrictConstructionSpotTerrainCheck bool
 	NukePaintTargetsUnit               bool
+	NukeDetonatesOnArrival             bool
 }
 
 // ObjectLimits are the engine's object pool sizes.
@@ -56,6 +57,7 @@ func rulesInfo(source rulesSource, rules bwgame.Rules) RulesInfo {
 		TopVsBottomAlliances:               rules.TopVsBottomAlliances,
 		StrictConstructionSpotTerrainCheck: rules.StrictConstructionSpotTerrainCheck,
 		NukePaintTargetsUnit:               rules.NukePaintTargetsUnit,
+		NukeDetonatesOnArrival:             rules.NukeDetonatesOnArrival,
 	}
 }
 

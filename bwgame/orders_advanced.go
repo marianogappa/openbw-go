@@ -579,13 +579,20 @@ func (f *StateFunctions) orderNukeLaunch(u *Unit) {
 			u.OrderTarget.Unit = u
 			f.spriteRunAnim(u.Sprite, IscriptAnimsSpecialState1)
 			u.OrderState = 6
+			if f.gameSt.Rules.NukeDetonatesOnArrival {
+				f.detonateNuke(u)
+			}
 		}
 	case 6:
-		if u.OrderSignal&1 != 0 {
-			u.OrderSignal &^= 1
-			u.UserActionFlags |= 4
-			f.killUnitWith(u, noKiller(ReasonDetonated))
-		}
+		f.detonateNuke(u)
+	}
+}
+
+func (f *StateFunctions) detonateNuke(u *Unit) {
+	if u.OrderSignal&1 != 0 {
+		u.OrderSignal &^= 1
+		u.UserActionFlags |= 4
+		f.killUnitWith(u, noKiller(ReasonDetonated))
 	}
 }
 
