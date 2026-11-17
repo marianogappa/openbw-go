@@ -31,6 +31,9 @@ type Rules struct {
 	// move to it crosses any unwalkable terrain, including a small island that BW's movement check skips.
 	// SC:R does this: on Attitude SE 2.1 the speck under the right-hand geysers makes it pick the second spot.
 	StrictConstructionSpotTerrainCheck bool
+	// NukePaintTargetsUnit makes a Ghost told to nuke a unit aim at that unit. OpenBW gives the NukeUnit
+	// order the Ghost itself as target, so the Ghost launches at once, without turning, at its own position.
+	NukePaintTargetsUnit bool
 }
 
 func DefaultRules() Rules {

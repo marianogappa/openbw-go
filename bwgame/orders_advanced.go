@@ -473,7 +473,11 @@ func (f *StateFunctions) orderNukeTrain(u *Unit) {
 
 func (f *StateFunctions) orderNukePaint(u *Unit) {
 	if u.OrderTarget.Unit != nil {
-		f.setUnitOrderUnit(u, f.getOrderType(OrdersNukeUnit), u)
+		target := u
+		if f.gameSt.Rules.NukePaintTargetsUnit {
+			target = u.OrderTarget.Unit
+		}
+		f.setUnitOrderUnit(u, f.getOrderType(OrdersNukeUnit), target)
 	} else {
 		f.setUnitOrderPos(u, f.getOrderType(OrdersCastNuclearStrike), u.OrderTarget.Pos)
 	}
