@@ -29,12 +29,13 @@ type RulesInfo struct {
 	// SCR is true when the rules come from the replay's SC:R settings.
 	SCR bool
 	// Custom is true when Options.Engine gave the rules.
-	Custom               bool
-	Limits               ObjectLimits
-	DisabledThingyUnits  bool
-	OrderAllocationRule  bool
-	FlyingSCVFix         bool
-	TopVsBottomAlliances bool
+	Custom                             bool
+	Limits                             ObjectLimits
+	DisabledThingyUnits                bool
+	OrderAllocationRule                bool
+	FlyingSCVFix                       bool
+	TopVsBottomAlliances               bool
+	StrictConstructionSpotTerrainCheck bool
 }
 
 // ObjectLimits are the engine's object pool sizes.
@@ -45,13 +46,14 @@ type ObjectLimits struct {
 func rulesInfo(source rulesSource, rules bwgame.Rules) RulesInfo {
 	limits := rules.ObjectLimits()
 	return RulesInfo{
-		SCR:                  source == rulesFromSCR,
-		Custom:               source == rulesFromCustom,
-		Limits:               ObjectLimits{Images: limits.Images, Sprites: limits.Sprites, LoneSprites: limits.LoneSprites, Bullets: limits.Bullets, Orders: limits.Orders},
-		DisabledThingyUnits:  rules.DisabledThingyUnits,
-		OrderAllocationRule:  rules.OrderAllocationRule,
-		FlyingSCVFix:         rules.FlyingSCVFix,
-		TopVsBottomAlliances: rules.TopVsBottomAlliances,
+		SCR:                                source == rulesFromSCR,
+		Custom:                             source == rulesFromCustom,
+		Limits:                             ObjectLimits{Images: limits.Images, Sprites: limits.Sprites, LoneSprites: limits.LoneSprites, Bullets: limits.Bullets, Orders: limits.Orders},
+		DisabledThingyUnits:                rules.DisabledThingyUnits,
+		OrderAllocationRule:                rules.OrderAllocationRule,
+		FlyingSCVFix:                       rules.FlyingSCVFix,
+		TopVsBottomAlliances:               rules.TopVsBottomAlliances,
+		StrictConstructionSpotTerrainCheck: rules.StrictConstructionSpotTerrainCheck,
 	}
 }
 

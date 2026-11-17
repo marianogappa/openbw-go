@@ -409,6 +409,13 @@ func isPosInsideRect(pos Xy, area Rect) bool {
 }
 
 func (f *StateFunctions) checkUnitMovementTerrainCollision(u *Unit, movement Xy) bool {
+	return f.checkUnitMovementTerrainCollisionMode(u, movement, false)
+}
+
+// checkUnitMovementTerrainCollisionMode with strict counts every contour edge in the movement box. BW skips
+// an edge whose ends both turn into walkable terrain unless it sticks out of the box, so a straight move
+// across a small unwalkable island inside the box does not collide.
+func (f *StateFunctions) checkUnitMovementTerrainCollisionMode(u *Unit, movement Xy, strict bool) bool {
 	newPos := XyAdd(u.Sprite.Position, movement)
 	if isPosInsideRect(newPos, u.TerrainNoCollisionBounds) {
 		return false
@@ -534,6 +541,9 @@ func (f *StateFunctions) checkUnitMovementTerrainCollision(u *Unit, movement Xy)
 
 	crosses := func(c Contour, minV int32, maxV int32) bool {
 		if c.V[1] <= maxV && c.V[2] >= minV {
+			if strict {
+				return true
+			}
 			if ^c.Flags&0x30 != 0 {
 				return true
 			}

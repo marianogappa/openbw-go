@@ -27,6 +27,10 @@ type Rules struct {
 	// as BW does. OpenBW leaves teammates as enemies, and replays do not record the alliance. An alliance
 	// command can still ally another team, but only without allied victory.
 	TopVsBottomAlliances bool
+	// StrictConstructionSpotTerrainCheck makes a building SCV reject a construction spot when the straight
+	// move to it crosses any unwalkable terrain, including a small island that BW's movement check skips.
+	// SC:R does this: on Attitude SE 2.1 the speck under the right-hand geysers makes it pick the second spot.
+	StrictConstructionSpotTerrainCheck bool
 }
 
 func DefaultRules() Rules {

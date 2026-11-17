@@ -1052,7 +1052,7 @@ func (f *StateFunctions) constructingBuildingPickSpot(u *Unit, target *Unit) {
 	pos.X = f.lcgRandRange(9, spriteRect.From.X, spriteRect.To.X)
 	pos.Y = f.lcgRandRange(9, spriteRect.From.Y, spriteRect.To.Y)
 	pos = f.restrictMoveTargetToValidBounds(u.UnitType, pos)
-	if f.checkUnitMovementTerrainCollision(u, XySub(pos, u.Sprite.Position)) {
+	if f.checkUnitMovementTerrainCollisionMode(u, XySub(pos, u.Sprite.Position), f.gameSt.Rules.StrictConstructionSpotTerrainCheck) {
 		pos.X = f.lcgRandRange(9, insideRect.From.X, insideRect.To.X)
 		pos.Y = f.lcgRandRange(9, insideRect.From.Y, insideRect.To.Y)
 		pos = f.restrictMoveTargetToValidBounds(u.UnitType, pos)

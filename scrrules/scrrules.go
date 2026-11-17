@@ -6,7 +6,8 @@ import (
 )
 
 // FromSettings gives the rules for settings: the object limits, disabled THG2 units, the order
-// allocation rule, the flying SCV fix and the Top vs Bottom team alliances.
+// allocation rule, the flying SCV fix, the Top vs Bottom team alliances and the strict construction-spot
+// terrain check.
 func FromSettings(settings downgrade.SCRSettings) bwgame.Rules {
 	return bwgame.Rules{
 		Limits: bwgame.ObjectLimits{
@@ -16,9 +17,10 @@ func FromSettings(settings downgrade.SCRSettings) bwgame.Rules {
 			Bullets:     uint(settings.Limits.Bullets),
 			Orders:      uint(settings.Limits.Orders),
 		},
-		DisabledThingyUnits:  true,
-		OrderAllocationRule:  settings.OrderAllocationRule(),
-		FlyingSCVFix:         settings.FlyingSCVFix(),
-		TopVsBottomAlliances: true,
+		DisabledThingyUnits:                true,
+		OrderAllocationRule:                settings.OrderAllocationRule(),
+		FlyingSCVFix:                       settings.FlyingSCVFix(),
+		TopVsBottomAlliances:               true,
+		StrictConstructionSpotTerrainCheck: true,
 	}
 }

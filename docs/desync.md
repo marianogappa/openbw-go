@@ -328,7 +328,7 @@ After root causes 3-5, the 1v1 ladder replays that still desync are almost all T
 | Attitude SE 2.1, no Terran | 1/60 |
 | Octagon SE 2.0, Radeon 1.2, KnockOut 1.4, Backrooms 1.1, Fighting Spirit 1.4, a Terran in the game | 1, 3, 0, 1, 1 of 60 |
 
-It is the same cluster as "Remaining desyncs" (Attitude 1.0). **Root cause not found.** What is known:
+It is the same cluster as "Remaining desyncs" (Attitude 1.0). **Root cause found (2026-11-17): root cause 6 below.** The notes that follow are the investigation before it.
 
 - **It depends on where the Terran starts.** Attitude games with a Terran in a right-hand main (x = 3808) desync in 19 of 37 games. Games with Terrans only in the left-hand mains desync in 5 of 23. The two right-hand geysers have a 16×16 px unwalkable speck of terrain under the geyser (tile group 1527, at x 3784-3799, y 64-79 and 3648-3663). The left-hand geysers have none. A Terran builder is the only unit that can stand on it: it moves over the refinery while it builds and finishes inside its footprint.
 - **The first divergence is around the refinery.** The tag test sees the desync minutes late. Two more sensitive checks find it earlier. (1) A box selection that contains a unit the engine has hidden inside a refinery. (2) The click position of a right-click on a unit, compared with where the engine has that unit (`posprobe`). In MM-41C74974 every selection fits if SC:R's first gas order is 1559 → 1541 (the refinery's builder) → 1557, while the engine has 1559 → 1557 → 1541. Forcing that order moves the first tag miss from frame 3518 to 4305. In MM-669AA026 the player right-clicks the refinery centre at frames 2945-2952, as the refinery finishes, and the click lands on the builder. So SC:R has the builder at the centre then. The engine has it 120 px away at its last construction spot. In MM-E7A4E1DA the builder reaches the gas later than SC:R allows by about 18 frames.
@@ -355,6 +355,31 @@ Also checked and equal in both games: the 1.16 `units.dat`, `flingy.dat`, `order
 
 Best next step: find what SC:R does when a refinery finishes while its builder stands on unwalkable terrain under the geyser (right-hand mains of Attitude). Start with MM-669AA026 at frames 2,880-2,960 and MM-41C74974 at 2,940-2,990. The builder's construction-spot moves (`constructingBuildingPickSpot`), its escape from the footprint after `ResetCollision`, and its path to the gas are the candidates.
 
+### Root cause 6: construction spots across a small unwalkable island
+
+A building SCV picks a random spot in the building's sprite box (`constructingBuildingPickSpot`). If the straight move there collides with terrain, it picks a second spot inside the placement box (2 more `lcg_rand` calls). The terrain check is BW's movement check, which skips a contour edge whose two ends both turn into walkable terrain unless the edge sticks out of the movement box. So a move across a small island that lies inside that box does not collide. On Attitude's right-hand geysers the 16×16 px speck is such an island. SC:R rejects these spots: in its check every contour edge in the movement box counts.
+
+Evidence:
+
+- In MM-669AA026 the engine accepts the spot (3724,3609) from (3899,3726) at frame 2520, although the line crosses the speck. In `sagireps/7184aeaf` it accepts (3749,3635) at 2379. With the strict check the builder takes the second spot, (3836,3658), and its per-frame positions match two external engines that match SC:R (sagi.gg and cwal.gg's bwsim): (3875,3688) at 2384, (3859,3676) at 2392, (3836,3658) at 2403. The whole game is then identical to bwsim, every unit, every 4 frames, to the end (frame 9,140).
+- 143 Attitude replays, all units compared with bwsim every 4 frames to frame 6,000: Terran-right identical 20/43 → **43/43**. Terran-left 34/35 and no Terran 65/65 before and after.
+
+Tag test, `gotags -scr-rules`, desynced means 20 or more inconsistent commands:
+
+| Sample | Before | After |
+|---|---|---|
+| Attitude SE 2.1, Terran, 60 games (6+ minutes) | 16/60 | **0/60** |
+| Attitude SE 2.1, Terran, 200 more games | 65/200 | **2/200** |
+| Attitude, 143 replays above: Terran right / left / none | 27/43, 8/35, 4/65 | **0/43**, 3/35, 4/65 |
+| Attitude SE 2.1, no Terran | 2/60 | 2/60 |
+| Octagon SE 2.0, Terran | 0/60, 3/100 | 0/60, 3/100 |
+| Radeon 1.2, Terran | 2/60 | **0/60** |
+| KnockOut 1.4, Backrooms 1.1, Fighting Spirit 1.4, Terran | 0, 0, 0 of 60 | 0, 0, 0 of 60 |
+
+No replay changes from clean to desynced.
+
+The fix: `Rules.StrictConstructionSpotTerrainCheck` (on in `scrrules.FromSettings`). The construction-spot check counts every contour edge in the movement box. Unit movement keeps BW's check. Default (OpenBW) rules are unchanged, so `difftest` against unpatched C++ OpenBW is unaffected. `tools/scrharness/openbw-scr.patch` does not have this rule yet.
+
 ## Tools (`tools/desync/`)
 
 - `tracer.cpp`, `Makefile` (`make OPENBW=<copy> OUT=<binary>`): plays a downgraded replay on an OpenBW copy. Flags:
@@ -376,6 +401,8 @@ Best next step: find what SC:R does when a refinery finishes while its builder s
 - `critters [-r px] <replays...>` prints the first time each player unit comes near a critter.
 - `tbuild <replays...>` prints every Terran building placed, with its placement box.
 - `settings <replays...>` prints each SC:R replay's `LMTS`, `BFIX` and `GCFG`. `chksettings <replay>` prints the map's non-default `UNIx`/`UNIS`, `UPGx` and `TECx` entries.
+- `refprobe [-trace] [-minx x] <replays...>` follows the builders of the refineries at x ≥ `minx` (the right-hand geysers of Attitude): placement, completion, frames on the geyser speck, and clicks and selections on the builder or near the refinery.
+- `statedump [-from f] [-to f] [-step n] <replay>` prints every unit (SC:R index = engine index + 1,700, type, position, completed and hidden flags), sorted, every n frames, for comparing with another engine.
 - `mtxm <replay> x0 y0 x1 y1` prints the map's MTXM tile group and index for a tile rectangle.
 - `mpqgrp <archive.mpq> <names...>` extracts files from a 1.16 MPQ (encrypted, PKWARE-compressed) into `$MPQ_OUT`, for comparing 1.16 data with SC:R's.
 
