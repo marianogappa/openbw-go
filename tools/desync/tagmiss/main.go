@@ -1,0 +1,71 @@
+// Command tagmiss prints each selected tag that fails the tag test, with the unit the engine has in that slot.
+package main
+
+import (
+	"cmp"
+	"flag"
+	"fmt"
+	"os"
+
+	openbw "github.com/marianogappa/openbw-go"
+	"github.com/marianogappa/openbw-go/bwgame"
+	"github.com/marianogappa/openbw-go/downgrade"
+	"github.com/marianogappa/openbw-go/scrrules"
+)
+
+func main() {
+	data := flag.String("data", cmp.Or(os.Getenv("OPENBW_DATA"), "testdata/bwdata"), "game data directory")
+	from := flag.Int("from", 0, "first frame to print")
+	limit := flag.Int("n", 40, "misses to print")
+	flag.Parse()
+	global, err := bwgame.GlobalInitFromDirectory(*data)
+	if err != nil {
+		panic(err)
+	}
+	raw, err := os.ReadFile(flag.Arg(0))
+	if err != nil {
+		panic(err)
+	}
+	loadable, settings, err := downgrade.PrepareForOpenBW(raw)
+	if err != nil {
+		panic(err)
+	}
+	st := bwgame.NewState(global, bwgame.NewGameState())
+	st.Game.Rules = scrrules.FromSettings(settings)
+	f := bwgame.NewReplayFunctions(st, &bwgame.ActionState{}, &bwgame.ReplayState{})
+	printed := 0
+	f.BeforeAction = func(owner, actionID int32, payload []byte) {
+		if actionID != 0x09 && actionID != 0x0a || len(payload) == 0 || int(st.CurrentFrame) < *from || printed >= *limit {
+			return
+		}
+		n := int(payload[0])
+		for i := range n {
+			if len(payload) < 3+2*i {
+				return
+			}
+			id := bwgame.UnitID{RawValue: uint16(payload[1+2*i]) | uint16(payload[2+2*i])<<8}
+			if id.Index() == 0 {
+				continue
+			}
+			u := f.UnitByID(id)
+			if u != nil && (n == 1 || u.Owner == owner) {
+				continue
+			}
+			printed++
+			slot := st.UnitsContainer.TryGet(uint(id.Index()) - 1)
+			desc := "empty slot"
+			if slot != nil {
+				desc = fmt.Sprintf("slot has p%d %s gen=%d pos=%v order=%d", slot.Owner, openbw.UnitType(slot.UnitType.ID).Name(), slot.UnitIDGeneration%32, slot.Position, slot.OrderType.ID)
+			}
+			fmt.Printf("f=%d p%d sel%d idx=%d gen=%d: %s\n", st.CurrentFrame, owner, n, id.Index(), id.Generation(), desc)
+		}
+	}
+	if err := f.LoadReplayData(loadable); err != nil {
+		panic(err)
+	}
+	for !f.IsDone() && printed < *limit {
+		if err := f.NextFrame(); err != nil {
+			panic(err)
+		}
+	}
+}

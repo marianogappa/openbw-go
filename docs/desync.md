@@ -404,6 +404,8 @@ The fix: `Rules.StrictConstructionSpotTerrainCheck` (on in `scrrules.FromSetting
 - `refprobe [-trace] [-minx x] <replays...>` follows the builders of the refineries at x ≥ `minx` (the right-hand geysers of Attitude): placement, completion, frames on the geyser speck, and clicks and selections on the builder or near the refinery.
 - `statedump [-from f] [-to f] [-step n] <replay>` prints every unit (SC:R index = engine index + 1,700, type, position, completed and hidden flags), sorted, every n frames, for comparing with another engine.
 - `mtxm <replay> x0 y0 x1 y1` prints the map's MTXM tile group and index for a tile rectangle.
+- `sweep [-hp] -oracle-wasm w -oracle-data d [-list pool<TAB>path | replays...] -out rows.jsonl` runs the tag test, the same test on a reference engine (bwsim, through `oracle.js` under Node) and a state comparison every 4 frames, in parallel, one JSON row per replay. `summary.py rows.jsonl` groups them. See [desync-triage.md](desync-triage.md).
+- `tagmiss [-from f] [-n n] <replay>` prints each failing selection with the unit the engine has in that slot.
 - `mpqgrp <archive.mpq> <names...>` extracts files from a 1.16 MPQ (encrypted, PKWARE-compressed) into `$MPQ_OUT`, for comparing 1.16 data with SC:R's.
 
 To reproduce the numbers: copy `ref/openbw` to `$TMPDIR`, apply the diff, then run `check.sh` and `variant.sh` with the same integration flags as the samples above.

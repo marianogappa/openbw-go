@@ -37,7 +37,7 @@ const (
 type config struct {
 	data, node, script, wasm, pack string
 	step                           int32
-	noOracle                       bool
+	noOracle, hp                   bool
 }
 
 type unitRow struct {
@@ -53,6 +53,7 @@ type unitRow struct {
 	HP         int    `json:"hp,omitempty"`
 	typeID     int
 	orderID    int
+	rawHP      int
 	flags      int
 }
 
@@ -63,7 +64,13 @@ func (r *unitRow) name() {
 	}
 }
 
-func (r unitRow) key() [5]int { return [5]int{r.typeID, r.Owner, r.X, r.Y, r.flags} }
+func (r unitRow) key(withHP bool) [6]int {
+	k := [6]int{r.typeID, r.Owner, r.X, r.Y, r.flags}
+	if withHP {
+		k[5] = r.rawHP
+	}
+	return k
+}
 
 type snapshot struct {
 	frame int32
@@ -89,7 +96,7 @@ func (s *snapshot) byIndex() map[int]unitRow {
 }
 
 // stateHash must match oracle.js: FNV-1a over each unit (sorted by index) and each player's minerals and gas.
-func stateHash(units []unitRow, res [12][2]int32) uint32 {
+func stateHash(units []unitRow, res [12][2]int32, withHP bool) uint32 {
 	h := uint32(2166136261)
 	add := func(v int) {
 		h ^= uint32(int32(v))
@@ -102,6 +109,9 @@ func stateHash(units []unitRow, res [12][2]int32) uint32 {
 		add(u.X)
 		add(u.Y)
 		add(u.flags)
+		if withHP {
+			add(u.rawHP)
+		}
 	}
 	for _, r := range res {
 		add(int(r[0]))
@@ -236,23 +246,25 @@ func describe(res *result, f *bwgame.ReplayFunctions) {
 		}
 		res.Layout = fmt.Sprintf("%dp:%s", res.Players, all)
 	}
-	if res.Players == 2 && len(order) <= 2 {
+	if res.Players == 2 {
 		var all string
 		for _, fo := range order {
 			all += forces[fo]
 		}
-		res.Layout = string(all[0]) + "v" + string(all[1])
+		if len(all) == 2 {
+			res.Layout = all[:1] + "v" + all[1:]
+		}
 	}
 }
 
-func ourSnapshot(st *bwgame.State) snapshot {
+func ourSnapshot(st *bwgame.State, withHP bool) snapshot {
 	s := snapshot{frame: st.CurrentFrame, units: make([]unitRow, 0, 512)}
 	for p := range 12 {
 		s.res[p] = [2]int32{st.CurrentMinerals[p], st.CurrentGas[p]}
 	}
 	add := func(u *bwgame.Unit, hidden bool) {
 		r := unitRow{Index: int(u.Index), typeID: int(u.UnitType.ID), Owner: int(u.Owner), X: int(u.Position.X), Y: int(u.Position.Y), Hidden: hidden,
-			Completed: u.StatusFlags&bwgame.UnitStatusFlagCompleted != 0, OrderState: int(u.OrderState), HP: int(u.Hp.RawValue >> 8)}
+			Completed: u.StatusFlags&bwgame.UnitStatusFlagCompleted != 0, OrderState: int(u.OrderState), HP: int(u.Hp.RawValue >> 8), rawHP: int(u.Hp.RawValue)}
 		r.orderID = -1
 		if u.OrderType != nil {
 			r.orderID = int(u.OrderType.ID)
@@ -272,7 +284,7 @@ func ourSnapshot(st *bwgame.State) snapshot {
 		add(u, true)
 	}
 	slices.SortFunc(s.units, func(a, b unitRow) int { return a.Index - b.Index })
-	s.hash = stateHash(s.units, s.res)
+	s.hash = stateHash(s.units, s.res, withHP)
 	return s
 }
 
@@ -283,13 +295,13 @@ func parseOracle(line string) (resources string, units map[int]unitRow, err erro
 		if r == "" {
 			continue
 		}
-		var v [6]int
-		for i, field := range strings.SplitN(r, ",", 6) {
+		var v [7]int
+		for i, field := range strings.SplitN(r, ",", 7) {
 			if v[i], err = strconv.Atoi(field); err != nil {
 				return "", nil, err
 			}
 		}
-		u := unitRow{Index: v[0], typeID: v[1], Owner: v[2], X: v[3], Y: v[4], flags: v[5], Completed: v[5]&1 != 0, Hidden: v[5]&2 != 0, orderID: -1}
+		u := unitRow{Index: v[0], typeID: v[1], Owner: v[2], X: v[3], Y: v[4], flags: v[5], Completed: v[5]&1 != 0, Hidden: v[5]&2 != 0, orderID: -1, rawHP: v[6], HP: v[6] >> 8}
 		units[u.Index] = u
 	}
 	return resources, units, nil
@@ -305,6 +317,8 @@ func diffKind(a, b *unitRow) string {
 		return "type"
 	case a.Owner != b.Owner:
 		return "owner"
+	case a.rawHP != b.rawHP && a.X == b.X && a.Y == b.Y && a.flags == b.flags:
+		return "hp"
 	case a.flags != b.flags:
 		if a.flags&2 != b.flags&2 {
 			return "hidden"
@@ -314,7 +328,7 @@ func diffKind(a, b *unitRow) string {
 	return "position"
 }
 
-func compare(res *result, snap snapshot, oracleRes string, oracle map[int]unitRow) bool {
+func compare(res *result, snap snapshot, oracleRes string, oracle map[int]unitRow, withHP bool) bool {
 	ours := struct {
 		frame     int32
 		resources string
@@ -322,7 +336,7 @@ func compare(res *result, snap snapshot, oracleRes string, oracle map[int]unitRo
 	}{snap.frame, snap.resources(), snap.byIndex()}
 	var idx []int
 	for i, u := range ours.units {
-		if o, ok := oracle[i]; !ok || o.key() != u.key() {
+		if o, ok := oracle[i]; !ok || o.key(withHP) != u.key(withHP) {
 			idx = append(idx, i)
 		}
 	}
@@ -430,9 +444,13 @@ func (p *oracleProc) close() {
 func run(cfg config, global *bwgame.GlobalState, pool, path string) (res result) {
 	start := time.Now()
 	res = result{Pool: pool, File: path, Name: strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)), Diverge: -1}
+	var st *bwgame.State
 	defer func() {
 		if r := recover(); r != nil {
 			res.Error = fmt.Sprint(r)
+			if st != nil {
+				res.Error = fmt.Sprintf("frame %d: %v", st.CurrentFrame, r)
+			}
 		}
 		res.Ours.finish()
 		if res.Oracle != nil {
@@ -453,7 +471,7 @@ func run(cfg config, global *bwgame.GlobalState, pool, path string) (res result)
 		return res
 	}
 	res.LMTSUnits, res.Bullets = settings.Limits.Units, settings.Limits.Bullets
-	st := bwgame.NewState(global, bwgame.NewGameState())
+	st = bwgame.NewState(global, bwgame.NewGameState())
 	st.Game.Rules = scrrules.FromSettings(settings)
 	f := bwgame.NewReplayFunctions(st, &bwgame.ActionState{}, &bwgame.ReplayState{})
 
@@ -501,7 +519,7 @@ func run(cfg config, global *bwgame.GlobalState, pool, path string) (res result)
 						continue
 					}
 					res.Compared = ours.frame
-					if compare(&res, ours, resources, units) {
+					if compare(&res, ours, resources, units, cfg.hp) {
 						diverged.Store(true)
 					}
 				case "c":
@@ -557,15 +575,19 @@ func run(cfg config, global *bwgame.GlobalState, pool, path string) (res result)
 	describe(&res, f)
 	for !f.IsDone() {
 		if oracle != nil && st.CurrentFrame%cfg.step == 0 && !diverged.Load() {
-			snap := ourSnapshot(st)
+			snap := ourSnapshot(st, cfg.hp)
 			snaps <- snap
-			send("d %d %d\n", st.CurrentFrame, snap.hash)
+			hp := 0
+			if cfg.hp {
+				hp = 1
+			}
+			send("d %d %d %d\n", st.CurrentFrame, snap.hash, hp)
 			if st.CurrentFrame == 0 {
 				oracle.in.Flush()
 			}
 		}
 		if err := f.NextFrame(); err != nil {
-			res.Error = "engine: " + err.Error()
+			res.Error = fmt.Sprintf("engine at frame %d: %v", st.CurrentFrame, err)
 			break
 		}
 		if oracle != nil && st.CurrentFrame%64 == 0 {
@@ -602,26 +624,20 @@ func classify(r *result) string {
 		return "oracle-failure/ours-clean"
 	}
 	ours, theirs := r.Ours.desynced(), r.Oracle.desynced()
+	oursOnset, theirOnset := cmp.Or(r.Ours.Onset, r.Ours.First), cmp.Or(r.Oracle.Onset, r.Oracle.First)
 	switch {
-	case r.Diverge < 0 && !ours && !theirs:
+	case !ours && !theirs && r.Diverge < 0:
 		return "clean"
-	case ours && theirs:
-		a, b := cmp.Or(r.Ours.Onset, r.Ours.First), cmp.Or(r.Oracle.Onset, r.Oracle.First)
-		switch {
-		case a+1000 < b:
-			return "both-wrong/ours-first"
-		case b+1000 < a:
-			return "both-wrong/oracle-first"
-		}
-		return "both-wrong/same"
-	case ours:
-		return "ours-wrong"
-	case theirs:
-		return "oracle-wrong"
-	case r.Diverge >= 0:
+	case !ours && !theirs:
 		return "diverge-both-pass"
+	case ours && theirs && (r.Diverge < 0 || r.Diverge > max(oursOnset, theirOnset)):
+		return "shared-desync"
+	case ours && r.Ours.Count >= 3*r.Oracle.Count:
+		return "ours-wrong"
+	case theirs && r.Oracle.Count >= 3*r.Ours.Count:
+		return "oracle-wrong"
 	}
-	return "same-state-tag-fail"
+	return "both-wrong"
 }
 
 func readList(path string) ([][2]string, error) {
@@ -652,6 +668,7 @@ func main() {
 	flag.StringVar(&cfg.wasm, "oracle-wasm", os.Getenv("SWEEP_ORACLE_WASM"), "reference engine wasm (bwsim.wasm)")
 	flag.StringVar(&cfg.pack, "oracle-data", os.Getenv("SWEEP_ORACLE_DATA"), "reference engine data (sim.pack.gz or a directory)")
 	flag.BoolVar(&cfg.noOracle, "no-oracle", false, "run the tag test only")
+	flag.BoolVar(&cfg.hp, "hp", false, "also compare hit points (finds the divergence earlier, in fights)")
 	flag.IntVar(&step, "step", 4, "frames between state comparisons")
 	list := flag.String("list", "", "file of replays, one per line, optionally \"pool<TAB>path\"")
 	pool := flag.String("pool", "", "pool label for replays given as arguments")

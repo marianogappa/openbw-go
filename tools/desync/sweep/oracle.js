@@ -1,7 +1,8 @@
 // Drives an external engine compiled to WebAssembly (bwsim) for sweep.
 // usage: node oracle.js <engine.wasm> <data.pack.gz | data dir> <replay.rep>
 // Reads requests on stdin, one per line, frames non-decreasing:
-//   d F H                    -> "d F =" when the state hash is H, else "d F <m,g;...12 players>|<idx,type,owner,x,y,flags;...>"
+//   d F H [hp]               -> "d F =" when the state hash is H (with hit points when hp is 1), else
+//                               "d F <m,g;...12 players>|<idx,type,owner,x,y,flags,hp;...>"
 //   c F owner multi i1 i2... -> "c F <inconsistent 0|1>"   (indexes are the engine's index modulo 1700)
 //   e                        -> "e <frame>" and exit
 // Answers "ready <endFrame>" after loading, or "error <msg>".
@@ -73,9 +74,10 @@ function units() {
   snap = [];
   for (let i = 0; i < n; i++) {
     const s = i * UNIT;
-    snap.push({ index: dv.getUint32(s, true), type: dv.getUint16(s + 4, true), owner: dv.getUint8(s + 6), fl: dv.getUint8(s + 7) & 3, x: dv.getInt32(s + 8, true), y: dv.getInt32(s + 12, true) });
+    snap.push({ index: dv.getUint32(s, true), type: dv.getUint16(s + 4, true), owner: dv.getUint8(s + 6), fl: dv.getUint8(s + 7) & 3, x: dv.getInt32(s + 8, true), y: dv.getInt32(s + 12, true), hp: dv.getInt32(s + 16, true) });
   }
-  snap.byIndex = new Map(snap.map(u => [u.index % 1700, u]));
+  // A dying unit (0 hp) has no tag in the Go engine's test either.
+  snap.byIndex = new Map(snap.filter(u => u.hp > 0).map(u => [u.index % 1700, u]));
   snap.sorted = [...snap].sort((p, q) => p.index % 1700 - q.index % 1700);
   snapFrame = fr;
   return snap;
@@ -90,10 +92,10 @@ function resources() {
 }
 
 // Must match stateHash in main.go.
-function stateHash(us, res) {
+function stateHash(us, res, withHP) {
   let h = 2166136261 >>> 0;
   const add = v => { h = Math.imul((h ^ v) >>> 0, 16777619) >>> 0; };
-  for (const u of us) { add(u.index % 1700); add(u.type); add(u.owner); add(u.x); add(u.y); add(u.fl); }
+  for (const u of us) { add(u.index % 1700); add(u.type); add(u.owner); add(u.x); add(u.y); add(u.fl); if (withHP) add(u.hp); }
   for (const [m, g] of res || []) { add(m); add(g); }
   return h >>> 0;
 }
@@ -120,8 +122,8 @@ for (const line of lines()) {
   if (a[0] === 'd') {
     if (!reached) { out('d ' + f + ' end'); continue; }
     const us = units(), res = resources();
-    if (a[2] !== undefined && stateHash(us.sorted, res) === Number(a[2])) { out('d ' + f + ' ='); continue; }
-    out('d ' + f + ' ' + (res || []).map(r => r.join(',')).join(';') + '|' + us.map(u => `${u.index % 1700},${u.type},${u.owner},${u.x},${u.y},${u.fl}`).join(';'));
+    if (a[2] !== undefined && stateHash(us.sorted, res, a[3] === '1') === Number(a[2])) { out('d ' + f + ' ='); continue; }
+    out('d ' + f + ' ' + (res || []).map(r => r.join(',')).join(';') + '|' + us.map(u => `${u.index % 1700},${u.type},${u.owner},${u.x},${u.y},${u.fl},${u.hp}`).join(';'));
   } else if (a[0] === 'c') {
     const owner = Number(a[2]), multi = a[3] === '1', m = units().byIndex;
     let bad = 0;
