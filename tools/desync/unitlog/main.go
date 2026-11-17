@@ -113,7 +113,7 @@ func main() {
 	}
 	for !f.IsDone() && int(st.CurrentFrame) <= *to {
 		if *resEvery > 0 && inWindow() && int(st.CurrentFrame)%*resEvery == 0 {
-			fmt.Printf("f=%d RES min=%v gas=%v\n", st.CurrentFrame, st.CurrentMinerals[:4], st.CurrentGas[:4])
+			fmt.Printf("f=%d RES min=%v gas=%v supply=%v/%v\n", st.CurrentFrame, st.CurrentMinerals[:8], st.CurrentGas[:8], st.SupplyUsed[:8], st.SupplyAvailable[:8])
 			rc := ""
 			for i, c := range st.RandomCounts {
 				if c != 0 {

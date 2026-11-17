@@ -84,6 +84,22 @@ Hypothesis: the same mechanism as A at a lower rate (fewer players, shorter game
 - **Shared with bwsim.** bwsim, with the Top vs Bottom alliance and vision commands injected at frame 0 (local experiment), has exactly our state, hit points included, every 4 frames: 184431 to frame 20,504, 164043 and 234839 to the end. So our Top vs Bottom rule matches bwsim with alliances, and the remaining divergence is in logic both engines share, like A. 160909 (1.18-1.20 format) cannot be checked.
 - **The real onsets are late.** 184431 at 20,190 (not 10,895), 164043 at 51,592, 160909 at 25,330. Each time SC:R has a free unit slot that OpenBW does not have yet: in 184431 a slot freed by a Dragoon killed at 20,132 is already reused by a Zergling of player 1 at 20,148; in 164043 SC:R gives Dragoons of player 0 the fresh slots that OpenBW gives to Interceptors of player 4 (50,309-50,944); in 160909 Photon Cannons die earlier in SC:R. So either units die earlier in SC:R fights or their slots are freed sooner. The same lead applies to A.
 
+**Slot-reuse lead (2026-11-17): rejected as a general rule.** Baseline on main with `-grace 12` (1,044 loadable games): ladder 2/500, ShieldBattery 3/226, own Top vs Bottom (game type 15, any player count) 4/155, other own games 28/163. Variants under SC:R rules, on 8 cluster A/C games (all onsets got earlier, none fixed):
+
+| Variant | Effect |
+|---|---|
+| Free a dead unit's slot when its main image ends (overlays such as building explosions go to a lone sprite) | 184431 onset 20,190 → 7,692, 164043 51,592 → 10,071, 160909 25,330 → 6,350 |
+| Freed slots at the front of the free list (not second) | every game desyncs by frame 1,668-5,050 |
+| Dead-unit list: push front / push back (not second) | onsets 8,075-16,164 / 10,545-16,620 |
+| Kill a defeated player's larvae (all, or without hatchery) | 234855 onset 6,002 → 5,140 |
+| Train Interceptor only on the first selected carrier | 215608, 164043, 190717 onsets 14,972-23,912 |
+
+So the 1.16 rules for when and where a slot returns are right. What the tags do show (`slothist`, below):
+
+- 234855: exactly one extra recycled slot between frames 5,834 and 5,929 explains every tag to 6,300 (p3 then selects its own larva in slot 3,000, p2 its SCV in slot 3,063 generation 2). The likely one is p1's orphan larva in slot 3,063 (hatchery dead at 4,821, ours kills it off creep at 6,517); p1's other orphan larva probably lives to about 6,487 in both. p1 is defeated at 5,861. Larvae wander on the creep of p3's new hatchery placed on p1's old spot at 5,017.
+- 190717: SC:R has p5 probes in slots 2,519 and 2,492. That needs p1's Siege Tank (and turret) not created at 17,485 and the dead neutral Nexus slot 3,171 free before 17,528. The first command to a foreign unit is at 18,030.
+- 164043: no subset of the Interceptor creations and deaths between 50,185 and 50,944 reproduces SC:R's slots, so p0's own production also differs there.
+
 ### D. Air-unit damage drift in long 1v1 games (5 games)
 
 Signature: with `-hp`, the first difference is a few hit points on air units in a fight: Mutalisk (65 vs 62, 120 vs 118), Scourge (23 vs 25), Dropship (140 vs 135), Wraith (99 vs 98). After that the RNG drifts and Zerg larvae move differently. Ladder and ShieldBattery, 12,000-36,000 frames.
