@@ -82,7 +82,12 @@ func Open(replay []byte, opts Options) (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	prepared, err := downgrade.Prepare(replay)
+	settings, err := downgrade.ReadSCRSettings(replay)
+	if err != nil {
+		return nil, fmt.Errorf("openbw: prepare replay: %w", err)
+	}
+	rules, source := chooseRules(opts, downgrade.SourceFormat(replay), settings)
+	prepared, err := downgrade.PrepareForUnitPool(replay, uint32(rules.ObjectLimits().Units))
 	if err != nil {
 		return nil, fmt.Errorf("openbw: prepare replay: %w", err)
 	}
@@ -113,7 +118,6 @@ func Open(replay []byte, opts Options) (*Game, error) {
 		g.engine = true
 		hooks = opts.Engine.Hooks
 	}
-	rules, source := chooseRules(opts, prepared)
 	g.rules = rulesInfo(source, rules)
 	g.st = bwgame.NewState(global, bwgame.NewGameState())
 	g.st.Game.Rules = rules
@@ -139,14 +143,14 @@ const (
 	rulesFromCustom
 )
 
-func chooseRules(opts Options, prepared *downgrade.Prepared) (bwgame.Rules, rulesSource) {
+func chooseRules(opts Options, sourceFormat string, settings downgrade.SCRSettings) (bwgame.Rules, rulesSource) {
 	switch {
 	case opts.Engine != nil && opts.Engine.Rules != nil:
 		return *opts.Engine.Rules, rulesFromCustom
-	case opts.Rules == RulesOpenBW, prepared.Report.SourceFormat == legacyFormat:
+	case opts.Rules == RulesOpenBW, sourceFormat == legacyFormat:
 		return bwgame.DefaultRules(), rulesFromOpenBW
 	}
-	return scrrules.FromSettings(prepared.Settings), rulesFromSCR
+	return scrrules.FromSettings(settings), rulesFromSCR
 }
 
 func (g *Game) load(loadable []byte) (err error) {

@@ -261,24 +261,24 @@ func (r *runner) loadableReplay() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	loadable, settings, err := downgrade.PrepareForOpenBW(data)
+	prepared, rules, err := scrrules.Prepare(data, r.opts.scrRules)
 	if r.opts.scrRules {
 		if err != nil {
 			return nil, fmt.Errorf("read SC:R settings: %w", err)
 		}
-		r.applySCRRules(settings)
-		return loadable, nil
+		r.applySCRRules(prepared.Settings, rules)
+		return prepared.Loadable, nil
 	}
 	if err != nil {
 		return data, nil
 	}
-	return loadable, nil
+	return prepared.Loadable, nil
 }
 
-func (r *runner) applySCRRules(settings downgrade.SCRSettings) {
+func (r *runner) applySCRRules(settings downgrade.SCRSettings, rules bwgame.Rules) {
 	fmt.Fprintf(os.Stderr, "scr_settings limits=%+v bfix=%x game_config=%+v order_allocation_rule=%t flying_scv_fix=%t\n",
 		settings.Limits, settings.BugFixes, gameConfigText(settings.GameConfig), settings.OrderAllocationRule(), settings.FlyingSCVFix())
-	r.st.Game.Rules = scrrules.FromSettings(settings)
+	r.st.Game.Rules = rules
 }
 
 func gameConfigText(config *downgrade.GameConfig) string {

@@ -12,7 +12,7 @@ func TestLegacySettingsKeepOpenBWLimits(t *testing.T) {
 	if rules.ObjectLimits() != bwgame.DefaultRules().ObjectLimits() {
 		t.Fatalf("limits %+v", rules.ObjectLimits())
 	}
-	if rules.OrderAllocationRule || rules.FlyingSCVFix || !rules.DisabledThingyUnits {
+	if rules.OrderAllocationRule || rules.FlyingSCVFix || !rules.DisabledThingyUnits || rules.WideUnitTags() {
 		t.Fatalf("rules %+v", rules)
 	}
 	if rules.OrderSupplyLowThreshold() != 1800 {
@@ -27,11 +27,11 @@ func TestSCRSettings(t *testing.T) {
 		GameConfig: &downgrade.GameConfig{Build: 13515, Unknown10: 5},
 	}
 	rules := FromSettings(settings)
-	want := bwgame.ObjectLimits{Images: 10000, Sprites: 5000, LoneSprites: 1000, Bullets: 400, Orders: 4000}
+	want := bwgame.ObjectLimits{Images: 10000, Sprites: 5000, LoneSprites: 1000, Bullets: 400, Orders: 4000, Units: 3400}
 	if rules.ObjectLimits() != want {
 		t.Fatalf("limits %+v", rules.ObjectLimits())
 	}
-	if !rules.OrderAllocationRule || !rules.FlyingSCVFix || !rules.TopVsBottomAlliances || !rules.StrictConstructionSpotTerrainCheck || !rules.HiddenControlGroups || rules.OrderSupplyLowThreshold() != 3600 {
+	if !rules.OrderAllocationRule || !rules.FlyingSCVFix || !rules.TopVsBottomAlliances || !rules.StrictConstructionSpotTerrainCheck || !rules.HiddenControlGroups || !rules.SkipStackedMapUnits || !rules.WideUnitTags() || rules.OrderSupplyLowThreshold() != 3600 {
 		t.Fatalf("rules %+v", rules)
 	}
 }

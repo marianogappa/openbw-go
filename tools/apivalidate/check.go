@@ -116,6 +116,11 @@ func engineRules(prepared *downgrade.Prepared, mode openbw.RulesMode) bwgame.Rul
 	return scrrules.FromSettings(prepared.Settings)
 }
 
+// prepareAuto prepares replay for the engine with the rules of openbw.RulesAuto.
+func prepareAuto(replay []byte) (*downgrade.Prepared, bwgame.Rules, error) {
+	return scrrules.Prepare(replay, downgrade.SourceFormat(replay) != "legacy")
+}
+
 type validator struct {
 	r       *result
 	g       *openbw.Game
@@ -326,7 +331,7 @@ func validateReplay(data *openbw.Data, path string) *result {
 		r.err = err
 		return r
 	}
-	prepared, err := downgrade.Prepare(replay)
+	prepared, rules, err := prepareAuto(replay)
 	if err != nil {
 		r.err = fmt.Errorf("prepare: %w", err)
 		return r
@@ -337,7 +342,7 @@ func validateReplay(data *openbw.Data, path string) *result {
 		r.err = err
 		return r
 	}
-	plain, err := runPlainEngine(global, prepared, engineRules(prepared, openbw.RulesAuto))
+	plain, err := runPlainEngine(global, prepared, rules)
 	if err != nil {
 		r.err = fmt.Errorf("plain engine: %w", err)
 		return r
@@ -413,6 +418,7 @@ func explainRules(data *openbw.Data, replay []byte, prepared *downgrade.Prepared
 		{"disabled thingy units", func(r *bwgame.Rules) { r.DisabledThingyUnits = scr.DisabledThingyUnits }},
 		{"order allocation", func(r *bwgame.Rules) { r.OrderAllocationRule = scr.OrderAllocationRule }},
 		{"flying SCV fix", func(r *bwgame.Rules) { r.FlyingSCVFix = scr.FlyingSCVFix }},
+		{"stacked map units", func(r *bwgame.Rules) { r.SkipStackedMapUnits = scr.SkipStackedMapUnits }},
 	}
 	var causes []string
 	for _, s := range singles {

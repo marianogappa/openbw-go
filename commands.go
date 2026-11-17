@@ -38,13 +38,13 @@ type commandTracker struct {
 	executed       int32
 	current        *CommandResult
 	selectionAfter bool
-	queues         [bwgame.UnitLimit]shadowQueue
-	addons         [bwgame.UnitLimit]int32
+	queues         []shadowQueue
+	addons         []int32
 	eggs           map[UnitID]int32
 }
 
-func newCommandTracker() *commandTracker {
-	t := &commandTracker{eggs: map[UnitID]int32{}}
+func newCommandTracker(unitLimit uint) *commandTracker {
+	t := &commandTracker{queues: make([]shadowQueue, unitLimit), addons: make([]int32, unitLimit), eggs: map[UnitID]int32{}}
 	for i := range t.addons {
 		t.addons[i] = -1
 		t.queues[i].cleared = -1
@@ -159,12 +159,11 @@ func (g *Game) tagTest(owner int32, payload []byte) (missing, foreign uint8) {
 		return 0, 0
 	}
 	for i := range n {
-		raw := uint16(payload[1+legacyTagSize*i]) | uint16(payload[2+legacyTagSize*i])<<8
-		id := bwgame.UnitID{RawValue: raw}
-		if id.Index() == 0 {
+		tag := uint16(payload[1+legacyTagSize*i]) | uint16(payload[2+legacyTagSize*i])<<8
+		if g.funcs.UnitTagIndex(tag) == 0 {
 			continue
 		}
-		u := g.funcs.UnitByID(id)
+		u := g.funcs.UnitByTag(tag)
 		switch {
 		case u == nil:
 			missing++

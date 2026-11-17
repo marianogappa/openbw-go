@@ -34,7 +34,7 @@ func Downgrade(scr []byte) (legacy []byte, report Report, err error) {
 	if err != nil {
 		return nil, report, err
 	}
-	legacy, report, _, err = downgradeSections(src)
+	legacy, report, _, err = downgradeSections(src, openBWUnitCapacity)
 	return legacy, report, err
 }
 
@@ -48,8 +48,14 @@ type Prepared struct {
 	Commands []SourceCommand
 }
 
-// Prepare downgrades a replay for the engine and indexes its commands.
+// Prepare downgrades a replay for an engine with OpenBW's 1,700-unit pool and indexes its commands.
 func Prepare(replay []byte) (*Prepared, error) {
+	return PrepareForUnitPool(replay, openBWUnitCapacity)
+}
+
+// PrepareForUnitPool is Prepare for an engine with a pool of pool units. Above 2,047 units the commands
+// carry wide unit tags (see EngineUnitTag), whose index is the SC:R index.
+func PrepareForUnitPool(replay []byte, pool uint32) (*Prepared, error) {
 	src, err := readSourceSections(replay)
 	if err != nil {
 		return nil, err
@@ -63,7 +69,7 @@ func Prepare(replay []byte) (*Prepared, error) {
 			Commands: indexLegacyActions(src.actions),
 		}, nil
 	}
-	legacy, report, commands, err := downgradeSections(src)
+	legacy, report, commands, err := downgradeSections(src, pool)
 	if err != nil {
 		return nil, err
 	}
@@ -79,13 +85,13 @@ func PrepareForOpenBW(rep []byte) (loadable []byte, settings SCRSettings, err er
 	return prepared.Loadable, prepared.Settings, nil
 }
 
-func downgradeSections(src sourceSections) (legacy []byte, report Report, commands []SourceCommand, err error) {
+func downgradeSections(src sourceSections, pool uint32) (legacy []byte, report Report, commands []SourceCommand, err error) {
 	report.SourceFormat = src.format.String()
 	report.SCRSettings = src.settings()
 	if src.format == formatLegacy {
 		return encodeLegacyReplay(src.gameInfo, src.actions, src.mapData), report, indexLegacyActions(src.actions), nil
 	}
-	translator := newCommandTranslator(slotPlayerIDs(src.gameInfo), report.SCRSettings.Limits.Units)
+	translator := newCommandTranslator(slotPlayerIDs(src.gameInfo), unitTagLayout{unitLimit: report.SCRSettings.Limits.Units, pool: pool})
 	actions, err := translator.translateActions(src.actions)
 	if err != nil {
 		return nil, report, nil, err

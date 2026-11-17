@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 
 	"github.com/marianogappa/openbw-go/bwgame"
-	"github.com/marianogappa/openbw-go/downgrade"
 	"github.com/marianogappa/openbw-go/scrrules"
 )
 
@@ -47,12 +46,12 @@ func run(global *bwgame.GlobalState, path string, to, minX, after int32, trace b
 	if err != nil {
 		panic(err)
 	}
-	loadable, settings, err := downgrade.PrepareForOpenBW(raw)
+	prepared, rules, err := scrrules.Prepare(raw, true)
 	if err != nil {
 		panic(err)
 	}
 	st := bwgame.NewState(global, bwgame.NewGameState())
-	st.Game.Rules = scrrules.FromSettings(settings)
+	st.Game.Rules = rules
 	f := bwgame.NewReplayFunctions(st, &bwgame.ActionState{}, &bwgame.ReplayState{})
 	name := filepath.Base(path)
 	if len(name) > 11 {
@@ -105,7 +104,7 @@ func run(global *bwgame.GlobalState, path string, to, minX, after int32, trace b
 			}
 		}
 	}
-	if err := f.LoadReplayData(loadable); err != nil {
+	if err := f.LoadReplayData(prepared.Loadable); err != nil {
 		panic(err)
 	}
 	for !f.IsDone() && st.CurrentFrame <= to {

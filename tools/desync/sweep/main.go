@@ -404,8 +404,8 @@ type oracleProc struct {
 	endFrm int32
 }
 
-func startOracle(cfg config, path string) (*oracleProc, error) {
-	cmd := exec.Command(cfg.node, "--max-old-space-size=2048", cfg.script, cfg.wasm, cfg.pack, path)
+func startOracle(cfg config, path string, unitPool uint) (*oracleProc, error) {
+	cmd := exec.Command(cfg.node, "--max-old-space-size=2048", cfg.script, cfg.wasm, cfg.pack, path, strconv.FormatUint(uint64(unitPool), 10))
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -465,20 +465,20 @@ func run(cfg config, global *bwgame.GlobalState, pool, path string) (res result)
 		return res
 	}
 	res.Format = downgrade.SourceFormat(data)
-	loadable, settings, err := downgrade.PrepareForOpenBW(data)
+	prepared, rules, err := scrrules.Prepare(data, true)
 	if err != nil {
 		res.Error = "downgrade: " + err.Error()
 		return res
 	}
-	res.LMTSUnits, res.Bullets = settings.Limits.Units, settings.Limits.Bullets
+	res.LMTSUnits, res.Bullets = prepared.Settings.Limits.Units, prepared.Settings.Limits.Bullets
 	st = bwgame.NewState(global, bwgame.NewGameState())
-	st.Game.Rules = scrrules.FromSettings(settings)
+	st.Game.Rules = rules
 	f := bwgame.NewReplayFunctions(st, &bwgame.ActionState{}, &bwgame.ReplayState{})
 
 	var oracle *oracleProc
 	if !cfg.noOracle {
 		res.Oracle = &tagTest{}
-		if oracle, err = startOracle(cfg, path); err != nil {
+		if oracle, err = startOracle(cfg, path, rules.ObjectLimits().Units); err != nil {
 			res.Oracle.Error = err.Error()
 			oracle = nil
 		}
@@ -548,12 +548,12 @@ func run(cfg config, global *bwgame.GlobalState, pool, path string) (res result)
 		bad := false
 		var idx []string
 		for i := range n {
-			id := bwgame.UnitID{RawValue: uint16(payload[1+2*i]) | uint16(payload[2+2*i])<<8}
-			if id.Index() == 0 {
+			tag := uint16(payload[1+2*i]) | uint16(payload[2+2*i])<<8
+			if f.UnitTagIndex(tag) == 0 {
 				continue
 			}
-			idx = append(idx, strconv.Itoa(int(id.Index())-1))
-			if u := f.UnitByID(id); u == nil || n > 1 && u.Owner != owner {
+			idx = append(idx, strconv.Itoa(int(f.UnitTagIndex(tag))-1))
+			if u := f.UnitByTag(tag); u == nil || n > 1 && u.Owner != owner {
 				bad = true
 			}
 		}
@@ -568,7 +568,7 @@ func run(cfg config, global *bwgame.GlobalState, pool, path string) (res result)
 			send("c %d %d %d %s\n", st.CurrentFrame, owner, multi, strings.Join(idx, " "))
 		}
 	}
-	if err := f.LoadReplayData(loadable); err != nil {
+	if err := f.LoadReplayData(prepared.Loadable); err != nil {
 		res.Error = "load: " + err.Error()
 		return res
 	}

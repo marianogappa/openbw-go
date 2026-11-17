@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/marianogappa/openbw-go/bwgame"
-	"github.com/marianogappa/openbw-go/downgrade"
 	"github.com/marianogappa/openbw-go/scrrules"
 )
 
@@ -27,14 +26,14 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	loadable, settings, err := downgrade.PrepareForOpenBW(raw)
+	prepared, rules, err := scrrules.Prepare(raw, true)
 	if err != nil {
 		panic(err)
 	}
 	st := bwgame.NewState(global, bwgame.NewGameState())
-	st.Game.Rules = scrrules.FromSettings(settings)
+	st.Game.Rules = rules
 	f := bwgame.NewReplayFunctions(st, &bwgame.ActionState{}, &bwgame.ReplayState{})
-	if err := f.LoadReplayData(loadable); err != nil {
+	if err := f.LoadReplayData(prepared.Loadable); err != nil {
 		panic(err)
 	}
 	for !f.IsDone() && int(st.CurrentFrame) <= *to {
@@ -49,7 +48,7 @@ func main() {
 				if hidden {
 					fl |= 2
 				}
-				rows = append(rows, fmt.Sprintf("%d,%d,%d,%d,%d", u.Index+1700, u.UnitType.ID, u.Position.X, u.Position.Y, fl))
+				rows = append(rows, fmt.Sprintf("%d,%d,%d,%d,%d", scrIndex(rules, u.Index), u.UnitType.ID, u.Position.X, u.Position.Y, fl))
 			}
 			for u := range st.VisibleUnits.All() {
 				add(u, false)
@@ -64,4 +63,11 @@ func main() {
 			panic(err)
 		}
 	}
+}
+
+func scrIndex(rules bwgame.Rules, index uint) uint {
+	if rules.ObjectLimits().Units < 3400 {
+		return index + 1700
+	}
+	return index
 }

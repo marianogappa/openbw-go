@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 
 	"github.com/marianogappa/openbw-go/bwgame"
-	"github.com/marianogappa/openbw-go/downgrade"
 	"github.com/marianogappa/openbw-go/scrrules"
 )
 
@@ -25,12 +24,12 @@ func main() {
 		if err != nil {
 			panic(err)
 		}
-		loadable, settings, err := downgrade.PrepareForOpenBW(raw)
+		prepared, rules, err := scrrules.Prepare(raw, true)
 		if err != nil {
 			panic(err)
 		}
 		st := bwgame.NewState(global, bwgame.NewGameState())
-		st.Game.Rules = scrrules.FromSettings(settings)
+		st.Game.Rules = rules
 		f := bwgame.NewReplayFunctions(st, &bwgame.ActionState{}, &bwgame.ReplayState{})
 		f.Hooks.OnUnitCreated = func(u *bwgame.Unit, _ bwgame.CreateSource, _ *bwgame.Unit) {
 			if st.CurrentFrame > 0 && u.Owner < 8 && st.Players[u.Owner].Race == 1 && u.UnitType.Flags&1 != 0 {
@@ -38,7 +37,7 @@ func main() {
 				fmt.Printf("%s f=%d p%d type=%v pos=%v from=(%d,%d) to=(%d,%d)\n", filepath.Base(path), st.CurrentFrame, u.Owner, u.UnitType.ID, u.Position, u.Position.X-ps.X/2, u.Position.Y-ps.Y/2, u.Position.X+ps.X/2, u.Position.Y+ps.Y/2)
 			}
 		}
-		if err := f.LoadReplayData(loadable); err != nil {
+		if err := f.LoadReplayData(prepared.Loadable); err != nil {
 			panic(err)
 		}
 		for !f.IsDone() && int(st.CurrentFrame) <= *to {

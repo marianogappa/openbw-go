@@ -737,6 +737,12 @@ type mapDataLoader struct {
 	version        int32
 	useMapSettings bool
 	tagFuncs       map[tagT]func(r DataReader)
+	thg2Units      map[mapUnitSpot]int
+}
+
+type mapUnitSpot struct {
+	unitType UnitTypes
+	pos      Xy
 }
 
 func (f *GameLoadFunctions) loadMapData(data []byte, setupF func(), initialProcessing bool) {
@@ -1149,11 +1155,33 @@ func (l *mapDataLoader) tagThg2(r DataReader) {
 		}
 		if l.useMapSettings || owner == 11 {
 			u := f.createInitialUnit(f.getUnitType(unitType), Xy{X: x, Y: y}, owner)
+			if u != nil {
+				l.recordThg2Unit(unitType, Xy{X: x, Y: y})
+			}
 			if flags&0x80 != 0 {
 				f.disableThingyUnit(u)
 			}
 		}
 	}
+}
+
+func (l *mapDataLoader) recordThg2Unit(unitType UnitTypes, pos Xy) {
+	if l.thg2Units == nil {
+		l.thg2Units = map[mapUnitSpot]int{}
+	}
+	l.thg2Units[mapUnitSpot{unitType, pos}]++
+}
+
+func (l *mapDataLoader) takeStackedThg2Unit(unitType UnitTypes, pos Xy) bool {
+	if l.useMapSettings || !l.f.gameSt.Rules.SkipStackedMapUnits {
+		return false
+	}
+	spot := mapUnitSpot{unitType, pos}
+	if l.thg2Units[spot] == 0 {
+		return false
+	}
+	l.thg2Units[spot]--
+	return true
 }
 
 func (f *GameLoadFunctions) disableThingyUnit(u *Unit) {
@@ -1453,6 +1481,9 @@ func (l *mapDataLoader) tagUnit(r DataReader) {
 			continue
 		}
 
+		if l.takeStackedThg2Unit(unitType.ID, Xy{X: e.x, Y: e.y}) {
+			continue
+		}
 		u := f.createInitialUnit(unitType, Xy{X: e.x, Y: e.y}, e.owner)
 		if u == nil {
 			continue

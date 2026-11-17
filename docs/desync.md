@@ -190,7 +190,7 @@ Liquipedia's notes for patches 1.18-1.20 contain no unit-behaviour fix that surv
 - `obwhash` loads SC:R replays directly (downgrade in memory).
 - `bwgame.Rules` (in `GameState.Rules`) is the engine option. The zero value and `DefaultRules()` give exact OpenBW behaviour. `scrrules.FromSettings` turns `SCRSettings` into SC:R rules:
   - Pool sizes from `LMTS`: bullets, sprites, images, orders and lone sprites (`new_thingy`). `issue_order` and the order allocation rule use 90% of the order limit. Only the capacity changes. Index mapping (`max_size - index`) and free-list order stay the same.
-  - The unit pool stays 1700. A `unit_id` has an 11-bit index, and `downgrade` maps 1.21 indexes 1,701-3,400 to 1-1,700 for a 1,700-unit array. With fewer than 1,700 live units the allocation order is the same.
+  - The unit pool comes from `LMTS` too (3,400; 1,700 without `LMTS`). See "Root cause 8".
   - Disabled `THG2` units are created with `status_flag_disabled` and `status_flag_no_collide`.
   - `set_queued_order` drops the order when `can_allocate_order` is false ("BFIX and GCFG"). The flying SCV fix is a separate flag (`GCFG` build ≥ 9713).
   - Halo Rockets fail to fire at 80% of the bullet limit (`Rules.HaloRocketsBulletCap`), not at a fixed 80. See "Root cause 5". With the 1.16 limit it is 80, so OpenBW rules are unchanged.
@@ -379,6 +379,37 @@ Tag test, `gotags -scr-rules`, desynced means 20 or more inconsistent commands:
 No replay changes from clean to desynced.
 
 The fix: `Rules.StrictConstructionSpotTerrainCheck` (on in `scrrules.FromSettings`). The construction-spot check counts every contour edge in the movement box. Unit movement keeps BW's check. Default (OpenBW) rules are unchanged, so `difftest` against unpatched C++ OpenBW is unaffected. `tools/scrharness/openbw-scr.patch` does not have this rule yet.
+
+## Root cause 7: stacked map units (cluster E, 2026-11-17)
+
+ShieldBattery's Anaconda 1.2 and Nostalgic 0.99 place each neutral Lurker Egg twice: as a `THG2` unit and as a `UNIT` entry of the same type at the same position (7 and 23 eggs). OpenBW creates both. SC:R creates only the `THG2` one, so every unit created after a skipped egg has an index 1 lower per skipped egg: the players' start units are off by 7 (Anaconda) and 18-23 (Nostalgic), and the first selection already holds another player's units (frame 10-13).
+
+Evidence: in all 4 games the right-clicked minerals match our indexes shifted by exactly the number of `UNIT` eggs created before them (0 before the first egg, +4 between the first 4 and the last 3 on Anaconda, +7 after). No other map in 3,733 own and ShieldBattery replays or 3,232 ladder replays has a `UNIT` unit stacked on a `THG2` unit, so the rule changes nothing else. bwsim shares the bug.
+
+`Rules.SkipStackedMapUnits` (on in `scrrules.FromSettings`): in a melee game, a `UNIT` entry is not created when `THG2` already created a unit of the same type at the same position. All 4 games pass the tag test (341-2,602 → 1-3 inconsistent selections). The 227 ShieldBattery games are otherwise unchanged.
+
+## Root cause 8: the 1,700-unit pool (cluster F, 2026-11-17)
+
+SC:R's `LMTS` unit limit is 3,400. Long 8-player Big Game Hunters games pass 1,700 live units (211142 from about frame 44,000). OpenBW's pool was full, so `create_unit` failed where SC:R created the unit, and `downgrade` dropped every 1.21 tag with an index of 1-1,700.
+
+Change:
+
+- `bwgame.ObjectLimits.Units` sizes the unit pool (default 1,700, at most 4,095). `scrrules.FromSettings` takes it from `LMTS`. With 3,400 the `object_container` order gives every unit its SC:R index (first unit 1, then 3,400 down).
+- `bwgame.UnitID` holds a 32-bit value: the 1.16 layout in the low 16 bits (11-bit index, generation modulo 32) and index bits 11+ from bit 16. Internal references (control groups, loaded units, `last_collision_unit`) keep the generation modulo 32, and a 1,700-unit game has the same values as before.
+- Commands keep 2-byte tags. With a pool above 2,047 units, `downgrade.PrepareForUnitPool` writes wide tags: the SC:R index in bits 0-11 and the generation modulo 16 above (`EngineUnitTag`), and the engine reads them with `UnitByTag`. `Prepare` and `Downgrade` keep the 1,700-unit layout, so C++ OpenBW still reads their output. `scrrules.Prepare(replay, scr)` picks the rules and the matching tags; `openbw.Open` and the tools use it.
+- Public `openbw.UnitID`: 13-bit index (the SC:R index with the 3,400 pool), generation modulo 2^19.
+- `tools/scrharness` keeps 1,700 units, so `difftest -obwhash-args -scr-rules` now differs from it on unit indexes.
+
+Result (tag test, inconsistent selections before → after):
+
+| Replay | Before | After | Note |
+|---|---|---|---|
+| 211142,(8)Big Game Hunters | 913, onset 42,014 | 477, onset 49,285 | Same state as bwsim to frame 49,120 (was 43,276), with indexes above 1,700. The new first difference is Zerg larva positions (RNG drift): another cause. |
+| 221711,(8)Big Game Hunters | 1,419 | 20 | At the threshold. |
+| 221149,(0)Big Game Hunters | 2,479 | 1,597 | |
+| 221532,(8)Big Game Hunters | 2,160 | 1,363 | bwsim fails too (1,411). |
+
+Regression check (tag test, with cluster E): all 1,096 games of the triage sample keep their verdict, and no count changes by more than 5 apart from the cluster E and F games. Ladder 2/500 desynced (unchanged), ShieldBattery 7 → 3 of 227, own folder 45/369 desynced (unchanged, the 4 F games improved but stay at 20 or more), 41/92 own games over 30,000 frames (unchanged). One own replay was deleted from the folder since the triage.
 
 ## Tools (`tools/desync/`)
 

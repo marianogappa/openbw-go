@@ -144,12 +144,12 @@ func checkShadowQueues(t *testing.T, g *Game) {
 
 func plainEngineHash(t *testing.T, data *Data, replay []byte, frame int32) uint64 {
 	t.Helper()
-	prepared, err := downgrade.Prepare(replay)
+	prepared, rules, err := scrrules.Prepare(replay, downgrade.SourceFormat(replay) != legacyFormat)
 	if err != nil {
 		t.Fatal(err)
 	}
 	st := bwgame.NewState(data.global, bwgame.NewGameState())
-	st.Game.Rules, _ = chooseRules(Options{}, prepared)
+	st.Game.Rules = rules
 	funcs := bwgame.NewReplayFunctions(st, &bwgame.ActionState{}, &bwgame.ReplayState{})
 	if err := funcs.LoadReplayData(prepared.Loadable); err != nil {
 		t.Fatal(err)
@@ -299,11 +299,11 @@ func (c *tagChecker) beforeAction(owner, actionID int32, payload []byte) {
 	n := int(payload[0])
 	bad := 0
 	for i := range n {
-		id := bwgame.UnitID{RawValue: uint16(payload[1+2*i]) | uint16(payload[2+2*i])<<8}
-		if id.Index() == 0 {
+		tag := uint16(payload[1+2*i]) | uint16(payload[2+2*i])<<8
+		if c.funcs.UnitTagIndex(tag) == 0 {
 			continue
 		}
-		u := c.funcs.UnitByID(id)
+		u := c.funcs.UnitByTag(tag)
 		if u == nil || n > 1 && u.Owner != owner {
 			bad++
 		}
@@ -337,12 +337,12 @@ func TestTagCountsMatchTagTest(t *testing.T) {
 		if err := g.Err(); err != nil {
 			t.Fatal(err)
 		}
-		prepared, err := downgrade.Prepare(replay)
+		prepared, rules, err := scrrules.Prepare(replay, downgrade.SourceFormat(replay) != legacyFormat)
 		if err != nil {
 			t.Fatal(err)
 		}
 		st := bwgame.NewState(data.global, bwgame.NewGameState())
-		st.Game.Rules, _ = chooseRules(Options{}, prepared)
+		st.Game.Rules = rules
 		c := &tagChecker{funcs: bwgame.NewReplayFunctions(st, &bwgame.ActionState{}, &bwgame.ReplayState{})}
 		c.funcs.BeforeAction = c.beforeAction
 		if err := c.funcs.LoadReplayData(prepared.Loadable); err != nil {
@@ -390,7 +390,7 @@ func TestGamesShareData(t *testing.T) {
 }
 
 func TestUnitIDTags(t *testing.T) {
-	id := UnitID(5 | 37<<11)
+	id := UnitID(5 | 37<<13)
 	if id.Index() != 5 || id.Generation() != 37 || id.LegacyTag() != 5|5<<11 {
 		t.Fatalf("index %d generation %d tag %#x", id.Index(), id.Generation(), id.LegacyTag())
 	}
@@ -399,9 +399,16 @@ func TestUnitIDTags(t *testing.T) {
 		t.Fatal("SC:R tag match")
 	}
 	noLMTS := &Game{prepared: &downgrade.Prepared{Settings: downgrade.LegacySettings()}}
-	early := UnitID(1448 | 1<<11)
+	early := UnitID(1448 | 1<<13)
 	if !noLMTS.MatchesSCRTag(early, 0x0DA8) || noLMTS.MatchesSCRTag(early, 0x0DA9) || scr.MatchesSCRTag(early, 0x0DA8) {
 		t.Fatal("SC:R tag match without LMTS")
+	}
+	st := bwgame.NewState(nil, bwgame.NewGameState())
+	st.Game.Rules.Limits.Units = 3400
+	wide := &Game{prepared: scr.prepared, st: st}
+	high := UnitID(3248 | 37<<13)
+	if !wide.MatchesSCRTag(high, 3248|37<<13) || wide.MatchesSCRTag(high, 3248|38<<13) || wide.MatchesSCRTag(id, 1705|37<<13) || !wide.MatchesSCRTag(id, 5|37<<13) {
+		t.Fatal("SC:R tag match with a 3,400-unit pool")
 	}
 }
 

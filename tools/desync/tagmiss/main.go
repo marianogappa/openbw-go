@@ -9,7 +9,6 @@ import (
 
 	openbw "github.com/marianogappa/openbw-go"
 	"github.com/marianogappa/openbw-go/bwgame"
-	"github.com/marianogappa/openbw-go/downgrade"
 	"github.com/marianogappa/openbw-go/scrrules"
 )
 
@@ -26,12 +25,12 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	loadable, settings, err := downgrade.PrepareForOpenBW(raw)
+	prepared, rules, err := scrrules.Prepare(raw, true)
 	if err != nil {
 		panic(err)
 	}
 	st := bwgame.NewState(global, bwgame.NewGameState())
-	st.Game.Rules = scrrules.FromSettings(settings)
+	st.Game.Rules = rules
 	f := bwgame.NewReplayFunctions(st, &bwgame.ActionState{}, &bwgame.ReplayState{})
 	printed := 0
 	f.BeforeAction = func(owner, actionID int32, payload []byte) {
@@ -43,16 +42,17 @@ func main() {
 			if len(payload) < 3+2*i {
 				return
 			}
-			id := bwgame.UnitID{RawValue: uint16(payload[1+2*i]) | uint16(payload[2+2*i])<<8}
-			if id.Index() == 0 {
+			tag := uint16(payload[1+2*i]) | uint16(payload[2+2*i])<<8
+			if f.UnitTagIndex(tag) == 0 {
 				continue
 			}
-			u := f.UnitByID(id)
+			u := f.UnitByTag(tag)
 			if u != nil && (n == 1 || u.Owner == owner) {
 				continue
 			}
 			printed++
-			slot := st.UnitsContainer.TryGet(uint(id.Index()) - 1)
+			index := f.UnitTagIndex(tag)
+			slot := st.UnitsContainer.TryGet(index - 1)
 			desc := "empty slot"
 			if slot != nil && slot.UnitType != nil && slot.OrderType != nil {
 				desc = fmt.Sprintf("slot has p%d %s gen=%d pos=%v order=%d", slot.Owner, openbw.UnitType(slot.UnitType.ID).Name(), slot.UnitIDGeneration%32, slot.Position, slot.OrderType.ID)
@@ -60,10 +60,10 @@ func main() {
 			if slot != nil && (slot.UnitType == nil || slot.OrderType == nil) {
 				desc = fmt.Sprintf("slot has dead unit gen=%d", slot.UnitIDGeneration%32)
 			}
-			fmt.Printf("f=%d p%d sel%d idx=%d gen=%d: %s\n", st.CurrentFrame, owner, n, id.Index(), id.Generation(), desc)
+			fmt.Printf("f=%d p%d sel%d idx=%d gen=%d: %s\n", st.CurrentFrame, owner, n, index, tagGeneration(rules, tag), desc)
 		}
 	}
-	if err := f.LoadReplayData(loadable); err != nil {
+	if err := f.LoadReplayData(prepared.Loadable); err != nil {
 		panic(err)
 	}
 	for !f.IsDone() && printed < *limit {
@@ -71,4 +71,11 @@ func main() {
 			panic(err)
 		}
 	}
+}
+
+func tagGeneration(rules bwgame.Rules, tag uint16) uint16 {
+	if rules.WideUnitTags() {
+		return tag >> bwgame.WideUnitTagIndexBits
+	}
+	return tag >> 11
 }

@@ -44,7 +44,7 @@ func (g *Game) install(user bwgame.Hooks) {
 		h.OnVictoryState = g.onVictoryState
 	}
 	if g.wants(KindCommandResult) {
-		g.cmd = newCommandTracker()
+		g.cmd = newCommandTracker(g.st.Game.Rules.ObjectLimits().Units)
 		g.funcs.BeforeAction = g.beforeAction
 		g.funcs.AfterAction = g.afterAction
 		h.OnActionRejected = g.cmd.onRejected

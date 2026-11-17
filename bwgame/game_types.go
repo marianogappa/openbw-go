@@ -5,31 +5,53 @@ import (
 	"unsafe"
 )
 
-type unitIDRaw interface {
-	~uint16 | ~uint32
+// UnitID is OpenBW's unit_id_t: the index + 1 in bits 0-10 and the generation modulo 32 in bits 11-15.
+// A unit pool larger than 2,047 (SC:R's LMTS allows 3,400) keeps the higher index bits from bit 16 up,
+// so every ID of a 1,700-unit pool has its 1.16 value.
+type UnitID struct {
+	RawValue uint32
 }
 
-type UnitIDT[T unitIDRaw] struct {
-	RawValue T
-}
-
-type UnitID = UnitIDT[uint16]
-type UnitID32 = UnitIDT[uint32]
+const (
+	unitIDLowIndexBits   = 11
+	unitIDLowIndexMask   = 1<<unitIDLowIndexBits - 1
+	unitIDGenerations    = 32
+	unitIDHighIndexShift = 16
+)
 
 func NewUnitID(index uint, generation uint32) UnitID {
-	return UnitID{RawValue: uint16(index | uint(generation<<11))}
+	return UnitID{RawValue: uint32(index&unitIDLowIndexMask) | generation%unitIDGenerations<<unitIDLowIndexBits | uint32(index>>unitIDLowIndexBits)<<unitIDHighIndexShift}
+}
+
+func (id UnitID) Index() uint {
+	return uint(id.RawValue&unitIDLowIndexMask) | uint(id.RawValue>>unitIDHighIndexShift)<<unitIDLowIndexBits
+}
+
+func (id UnitID) Generation() uint32 {
+	return id.RawValue >> unitIDLowIndexBits % unitIDGenerations
+}
+
+// A wide unit tag is the unit tag of commands when the unit pool is larger than 2,047: the index + 1 in
+// bits 0-11 and the generation modulo 16 above.
+const (
+	WideUnitTagIndexBits   = 12
+	WideUnitTagGenerations = 16
+)
+
+type UnitID32 struct {
+	RawValue uint32
 }
 
 func NewUnitID32(index uint, generation uint32) UnitID32 {
 	return UnitID32{RawValue: uint32(index | uint(generation<<11))}
 }
 
-func (id UnitIDT[T]) Index() uint {
+func (id UnitID32) Index() uint {
 	return uint(id.RawValue & 0x7ff)
 }
 
-func (id UnitIDT[T]) Generation() uint32 {
-	return uint32(id.RawValue >> 11)
+func (id UnitID32) Generation() uint32 {
+	return id.RawValue >> 11
 }
 
 type Link[T any] struct {
