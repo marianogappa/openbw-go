@@ -211,6 +211,22 @@ type CommandResult struct {
 
 Effects of orders after the command returns (kills, spells, Mind Control), Larva spawns, map and trigger units, and completions are not linked (`Cmd = -1`).
 
+## Checkpoints
+
+```go
+func (g *Game) Checkpoint() ([]byte, error)                              // the game at this frame
+func Resume(replay []byte, opts Options, checkpoint []byte) (*Game, error) // continue from a checkpoint
+func CheckpointFrame(checkpoint []byte) (int32, error)
+```
+
+A checkpoint saves the game between frames, once every buffered event was taken: in the loop body of a frame's last event (a `Tick` is always last), or after `AdvanceTo` with `Kinds: NoKinds`. Otherwise `Checkpoint` returns `ErrNotCheckpointable`.
+
+`Resume` opens the replay like `Open` and continues from the checkpoint. `Events` then gives exactly the events playing on would have given, `Seq` included, and the game ends in the same state, byte for byte. Resuming costs one `Open` plus the decode.
+
+- A checkpoint holds neither the game data nor the replay. `Resume` needs both again, and refuses with `ErrCheckpointMismatch` for another replay, other game data, other rules or another openbw-go build. The build check is a fingerprint of every state type's memory layout, so any change to a state struct makes old checkpoints refuse instead of decoding into the wrong fields.
+- `opts` may ask for other `Kinds`, `Classes`, `TickEvery` or `MaxFrame`. `KindCommandResult` needs a checkpoint of a game that had it.
+- The map's static data is not saved: `Resume` rebuilds it by loading the replay. A checkpoint of a 100-minute 8-player game is 0.3 to 0.6 MB and takes about 0.15 s to save or to resume.
+
 ## Decisions and alternatives rejected
 
 | Decision | Rejected alternatives and why |
@@ -239,3 +255,4 @@ Effects of orders after the command returns (kills, spells, Mind Control), Larva
 | Named types with `String` for races, controllers, orders, victory states and game types. | **Raw integers**: callers need the engine's tables to read them. |
 | `RulesAuto`: SC:R rules for SC:R replays. | **OpenBW rules by default**: Pole Star replays fail to load and bullet-limit games desync ([docs/desync.md](docs/desync.md)). |
 | Enums have `String` only; consumers choose their own encoding. | **`MarshalJSON`/`MarshalText` on every type**: an output format by the back door. |
+| Checkpoints save the engine's memory graph generically (`internal/statecodec`), with blocks numbered in walk order and the map data left out. | **A hand-written codec per struct**: hundreds of engine structs, and a field added without its codec line breaks resume silently; the layout fingerprint catches every such change. **Save the map data too**: twice the size, and `Open` rebuilds it identically. **Number blocks by address**: equal games give different bytes. |
