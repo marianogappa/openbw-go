@@ -411,6 +411,14 @@ Result (tag test, inconsistent selections before → after):
 
 Regression check (tag test, with cluster E): all 1,096 games of the triage sample keep their verdict, and no count changes by more than 5 apart from the cluster E and F games. Ladder 2/500 desynced (unchanged), ShieldBattery 7 → 3 of 227, own folder 45/369 desynced (unchanged, the 4 F games improved but stay at 20 or more), 41/92 own games over 30,000 frames (unchanged). One own replay was deleted from the folder since the triage.
 
+## Root cause 9: solid beacons (New Normal, 2026-12-27)
+
+New Normal (ASL season 23) stacks the 7 mineral fields of each base on one spot and marks it with a neutral Terran Beacon (`THG2` unit 195, 96x64 pixels, larger than the 64x32 fields). OpenBW gives a beacon the collision of a grounded building, so workers stop at the beacon's edge, 16 pixels short of the minerals, and wait forever in `MoveToMinerals` state 3. No player gathers anything, and the first tag misses come with the first units SC:R builds from income (frames 382 and 784). In BW, ground units walk over beacons.
+
+`Rules.WalkableBeacons` (on in `scrrules.FromSettings`): units 194-199 get `status_flag_no_collide` when they are created. They still occupy their tiles, so buildings stay blocked there.
+
+Result (tag test): the 2 reported games go from 417 and 764 inconsistent selections to 1 and 0, and 24 more New Normal games (0.82 to 0.90, all races) have at most 4. A sample of 70 replays on 70 other maps gives the same counts with and without the rule.
+
 ## Tools (`tools/desync/`)
 
 - `tracer.cpp`, `Makefile` (`make OPENBW=<copy> OUT=<binary>`): plays a downgraded replay on an OpenBW copy. Flags:

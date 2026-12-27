@@ -40,6 +40,7 @@ type RulesInfo struct {
 	NukePaintTargetsUnit               bool
 	NukeDetonatesOnArrival             bool
 	NewUnitHitNearTargetIndex          bool
+	WalkableBeacons                    bool
 }
 
 // ObjectLimits are the engine's object pool sizes.
@@ -62,6 +63,7 @@ func rulesInfo(source rulesSource, rules bwgame.Rules) RulesInfo {
 		NukePaintTargetsUnit:               rules.NukePaintTargetsUnit,
 		NukeDetonatesOnArrival:             rules.NukeDetonatesOnArrival,
 		NewUnitHitNearTargetIndex:          rules.NewUnitHitNearTargetIndex,
+		WalkableBeacons:                    rules.WalkableBeacons,
 	}
 }
 
