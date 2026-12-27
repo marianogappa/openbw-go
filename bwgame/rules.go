@@ -55,6 +55,9 @@ type Rules struct {
 	// target. OpenBW keeps the count of the unit that had the slot before, so a Valkyrie built in a dead
 	// Valkyrie's slot aims its rockets at other spots than in SC:R.
 	NewUnitHitNearTargetIndex bool
+	// WalkableBeacons lets ground units move over the beacon units. OpenBW blocks them like any building: on
+	// New Normal, which has a beacon under each stacked mineral field, no worker reaches the minerals.
+	WalkableBeacons bool
 }
 
 func DefaultRules() Rules {

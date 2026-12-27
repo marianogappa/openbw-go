@@ -728,6 +728,9 @@ func (f *StateFunctions) initializeUnit(u *Unit, unitType *UnitTypeT, pos Xy, ow
 	if !f.initializeUnitType(u, unitType, pos, owner) {
 		return false
 	}
+	if f.gameSt.Rules.WalkableBeacons && f.unitIsSpecialBeacon(unitType) {
+		f.uSetStatusFlag(u, UnitStatusFlagNoCollide)
+	}
 
 	u.BuildQueue = StaticVector[*UnitTypeT, [5]*UnitTypeT]{}
 	u.BuildQueueLimbo = StaticVector[*UnitTypeT, [5]*UnitTypeT]{}
